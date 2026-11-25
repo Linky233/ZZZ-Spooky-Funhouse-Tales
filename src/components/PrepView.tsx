@@ -1,0 +1,467 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowDownToLine,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Coins,
+  Eye,
+  Flame,
+  Lock,
+  ShoppingBag,
+  Sparkles,
+  Swords,
+  Zap,
+} from 'lucide-react';
+import { MAX_BENCH_SLOTS, MAX_BOARD_SLOTS } from '../data/rounds';
+import { canMergeCards, previewSellCard } from '../engine/merge';
+import type { CardInstance, RoundConfig } from '../types/game';
+import { GameCard } from './GameCard';
+
+export interface CardLoc {
+  zone: 'bench' | 'board';
+  index: number;
+}
+
+interface PrepViewProps {
+  roundCfg: RoundConfig;
+  bench: Array<CardInstance | null>;
+  board: Array<CardInstance | null>;
+  charge: number;
+  hasShop: boolean;
+  benchPage: 0 | 1;
+  detailMode: boolean;
+  onChangeBenchPage: (page: 0 | 1) => void;
+  onToggleDetailMode: () => void;
+  onSortBench: () => void;
+  onMoveOrMerge: (from: CardLoc, to: CardLoc) => void;
+  onQuickDeploy: (benchIndex: number) => void;
+  onSell: (loc: CardLoc) => void;
+  onBackToShop: () => void;
+  onStartBattle: () => void;
+}
+
+export const PrepView: React.FC<PrepViewProps> = ({
+  roundCfg,
+  bench,
+  board,
+  charge,
+  hasShop,
+  benchPage,
+  detailMode,
+  onChangeBenchPage,
+  onToggleDetailMode,
+  onSortBench,
+  onMoveOrMerge,
+  onQuickDeploy,
+  onSell,
+  onBackToShop,
+  onStartBattle,
+}) => {
+  const [dragging, setDragging] = useState<{ loc: CardLoc; card: CardInstance } | null>(null);
+  const [selected, setSelected] = useState<{ loc: CardLoc; card: CardInstance } | null>(null);
+  const [hoverTarget, setHoverTarget] = useState<string | null>(null);
+
+  const activePick = dragging ?? selected;
+  const sellPreview = useMemo(
+    () => (activePick ? previewSellCard(activePick.card, charge) : null),
+    [activePick, charge],
+  );
+
+  const benchCount = bench.filter(Boolean).length;
+  const boardHasAnyCard = board.slice(0, roundCfg.unlockedSlots).some(Boolean);
+  const pageOffset = benchPage * 6;
+  const visibleBenchIndices = [0, 1, 2, 3, 4, 5].map((i) => pageOffset + i);
+
+  const isSameLoc = (a: CardLoc | null, b: CardLoc) => a !== null && a.zone === b.zone && a.index === b.index;
+
+  const handleDragStart = (loc: CardLoc, card: CardInstance) => (e: React.DragEvent<HTMLDivElement>) => {
+    setDragging({ loc, card });
+    setSelected(null);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', `${loc.zone}:${loc.index}`);
+  };
+
+  const handleDragEnd = () => {
+    setDragging(null);
+    setHoverTarget(null);
+  };
+
+  const handleDropOnSlot = (to: CardLoc) => (e: React.DragEvent) => {
+    e.preventDefault();
+    setHoverTarget(null);
+    if (dragging) {
+      if (!isSameLoc(dragging.loc, to)) {
+        onMoveOrMerge(dragging.loc, to);
+      }
+      setDragging(null);
+    }
+  };
+
+  const handleDropSell = (e: React.DragEvent) => {
+    e.preventDefault();
+    setHoverTarget(null);
+    if (dragging) {
+      onSell(dragging.loc);
+      setDragging(null);
+    }
+  };
+
+  const handleSlotClick = (loc: CardLoc, card: CardInstance | null) => {
+    if (selected) {
+      if (isSameLoc(selected.loc, loc)) {
+        setSelected(null);
+        return;
+      }
+      onMoveOrMerge(selected.loc, loc);
+      setSelected(null);
+      return;
+    }
+    if (card) {
+      setSelected({ loc, card });
+    }
+  };
+
+  const renderSellZone = (side: 'left' | 'right') => {
+    if (!activePick || !sellPreview) return null;
+    const isHover = hoverTarget === `sell-${side}`;
+    return (
+      <div
+        className={`sell-drop-zone ${isHover ? 'hovering' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setHoverTarget(`sell-${side}`);
+        }}
+        onDragLeave={() => setHoverTarget(null)}
+        onDrop={handleDropSell}
+        onClick={() => {
+          onSell(activePick.loc);
+          setSelected(null);
+          setDragging(null);
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 15 }}>
+          {sellPreview.coins > 0 ? (
+            <Coins size={18} color="#ffe226" />
+          ) : (
+            <Zap size={18} color="#ffe226" fill="#ffe226" />
+          )}
+          <span>{sellPreview.label}</span>
+        </div>
+        <span style={{ fontSize: 11, opacity: 0.9 }}>拖放或点击出售</span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="prep-main">
+      {/* Bench Controls Row */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="zzz-pill" style={{ fontSize: 13 }}>
+            <Flame size={15} color="#ff8c24" fill="#ffe226" />
+            <span>本回合目标惊吓值：</span>
+            <strong style={{ color: '#ffe226', fontFamily: 'var(--font-tech)', fontSize: 16 }}>
+              {roundCfg.target.toLocaleString()}
+            </strong>
+            <span style={{ fontSize: 12, color: '#9aa4ba' }}>
+              (额外金 {roundCfg.bonus1.toLocaleString()} / {roundCfg.bonus2.toLocaleString()})
+            </span>
+          </div>
+
+          {selected && (
+            <div
+              className="zzz-pill"
+              style={{ borderColor: '#d8ff00', color: '#d8ff00', fontSize: 12 }}
+            >
+              已选中卡牌：点击目标槽位移动/合成，或点击下方红区出售（再次点击取消）
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="zzz-pill" style={{ fontSize: 13 }}>
+            <span style={{ fontFamily: 'var(--font-tech)' }}>
+              备战 {benchCount} / {MAX_BENCH_SLOTS}
+            </span>
+            <span style={{ opacity: 0.6 }}>· 第 {benchPage + 1}/2 页</span>
+          </div>
+          <button className="zzz-pill" style={{ cursor: 'pointer', fontSize: 13 }} onClick={onSortBench}>
+            <span className="keycap">T</span>
+            <ArrowUpDown size={14} />
+            <span>整理</span>
+          </button>
+          <button
+            className="zzz-pill"
+            style={{
+              cursor: 'pointer',
+              fontSize: 13,
+              borderColor: detailMode ? '#d8ff00' : undefined,
+              color: detailMode ? '#d8ff00' : undefined,
+            }}
+            onClick={onToggleDetailMode}
+          >
+            <span className="keycap">F</span>
+            <Eye size={14} />
+            <span>详情</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Upper Bench Tray (6 slots per page × 2 pages = 12 slots) */}
+      <div className="bench-tray">
+        <button
+          className="zzz-btn"
+          style={{ padding: '26px 8px', borderRadius: 12 }}
+          onClick={() => onChangeBenchPage(benchPage === 0 ? 1 : 0)}
+          title="切换备战页 (Q)"
+        >
+          <ChevronLeft size={18} />
+        </button>
+
+        <div className="bench-grid">
+          {visibleBenchIndices.map((benchIdx) => {
+            const card = bench[benchIdx];
+            const loc: CardLoc = { zone: 'bench', index: benchIdx };
+            const key = `bench-${benchIdx}`;
+            const isMergeable = Boolean(activePick && card && canMergeCards(activePick.card, card));
+            const isSelected = Boolean(selected && isSameLoc(selected.loc, loc));
+
+            return (
+              <div
+                key={key}
+                className={`bench-slot ${hoverTarget === key ? 'drop-hover' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setHoverTarget(key);
+                }}
+                onDragLeave={() => setHoverTarget(null)}
+                onDrop={handleDropOnSlot(loc)}
+                onClick={() => handleSlotClick(loc, card)}
+                onDoubleClick={() => {
+                  if (card) {
+                    setSelected(null);
+                    onQuickDeploy(benchIdx);
+                  }
+                }}
+              >
+                {card ? (
+                  <div style={{ width: '100%', position: 'relative' }}>
+                    {isMergeable && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: -10,
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          zIndex: 10,
+                          background: '#32ff7e',
+                          color: '#111',
+                          border: '2px solid #111',
+                          borderRadius: 999,
+                          padding: '1px 8px',
+                          fontSize: 11,
+                          fontWeight: 900,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        <Sparkles size={11} style={{ verticalAlign: '-1px', marginRight: 2 }} />
+                        可升星!
+                      </div>
+                    )}
+                    <GameCard
+                      cardId={card.cardId}
+                      star={card.star}
+                      compact={!detailMode}
+                      textOnly={detailMode}
+                      interactive
+                      draggable
+                      selected={isSelected}
+                      mergeHighlight={isMergeable}
+                      onDragStart={handleDragStart(loc, card)}
+                      onDragEnd={handleDragEnd}
+                    />
+                  </div>
+                ) : (
+                  <span style={{ fontFamily: 'var(--font-tech)', fontSize: 12, color: '#6b748a', fontWeight: 700 }}>
+                    - EMPTY -
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <button
+          className="zzz-btn"
+          style={{ padding: '26px 8px', borderRadius: 12 }}
+          onClick={() => onChangeBenchPage(benchPage === 0 ? 1 : 0)}
+          title="切换备战页 (E)"
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+
+      {/* Lower Active Battle Lineup (6 Slots, Left-to-Right Resolution) */}
+      <div className="board-tray">
+        <div className="board-grid">
+          {Array.from({ length: MAX_BOARD_SLOTS }).map((_, slotIdx) => {
+            const isUnlocked = slotIdx < roundCfg.unlockedSlots;
+            const roundsUntilUnlock = slotIdx + 1 - roundCfg.unlockedSlots;
+            const card = board[slotIdx];
+            const loc: CardLoc = { zone: 'board', index: slotIdx };
+            const key = `board-${slotIdx}`;
+            const isOpeningSlot = slotIdx === 0;
+            const isClosingSlot = isUnlocked && slotIdx === roundCfg.unlockedSlots - 1;
+            const isMergeable = Boolean(isUnlocked && activePick && card && canMergeCards(activePick.card, card));
+            const isSelected = Boolean(selected && isSameLoc(selected.loc, loc));
+
+            return (
+              <div key={key} className="board-slot-wrap">
+                <div
+                  className={`board-slot ${!isUnlocked ? 'locked' : ''} ${hoverTarget === key ? 'drop-hover' : ''}`}
+                  onDragOver={(e) => {
+                    if (!isUnlocked) return;
+                    e.preventDefault();
+                    setHoverTarget(key);
+                  }}
+                  onDragLeave={() => setHoverTarget(null)}
+                  onDrop={isUnlocked ? handleDropOnSlot(loc) : undefined}
+                  onClick={() => {
+                    if (isUnlocked) handleSlotClick(loc, card);
+                  }}
+                >
+                  {!isUnlocked ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                      <Lock size={28} opacity={0.65} />
+                      <span style={{ fontSize: 13, fontWeight: 800 }}>{roundsUntilUnlock}回合后解锁</span>
+                    </div>
+                  ) : card ? (
+                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'stretch', position: 'relative' }}>
+                      {isMergeable && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: -10,
+                            left: '50%',
+                            transform: 'translateX(-50%)',
+                            zIndex: 10,
+                            background: '#32ff7e',
+                            color: '#111',
+                            border: '2px solid #111',
+                            borderRadius: 999,
+                            padding: '1px 8px',
+                            fontSize: 11,
+                            fontWeight: 900,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          可升星!
+                        </div>
+                      )}
+                      <GameCard
+                        cardId={card.cardId}
+                        star={card.star}
+                        interactive
+                        draggable
+                        selected={isSelected}
+                        mergeHighlight={isMergeable}
+                        onDragStart={handleDragStart(loc, card)}
+                        onDragEnd={handleDragEnd}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        color: '#8892a8',
+                      }}
+                    >
+                      <ArrowDownToLine size={28} opacity={0.75} />
+                      <span style={{ fontSize: 14, fontWeight: 800 }}>待装填</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="slot-index-pill">
+                  <span>{slotIdx + 1}</span>
+                  {isOpeningSlot && <span className="slot-role-tag opening">开幕位</span>}
+                  {isClosingSlot && <span className="slot-role-tag closing">谢幕位</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom Controls / Dynamic Red Sell Zones */}
+      <div className="prep-bottom-bar">
+        {activePick ? (
+          renderSellZone('left')
+        ) : hasShop ? (
+          <button className="zzz-btn" style={{ height: 54 }} onClick={onBackToShop}>
+            <span className="keycap">B</span>
+            <ShoppingBag size={18} color="#ffe226" />
+            <span>返回商店</span>
+          </button>
+        ) : (
+          <div
+            style={{
+              height: 54,
+              borderRadius: 14,
+              border: '3px solid #0b0d12',
+              background: '#222633',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#5b647a',
+              fontFamily: 'var(--font-tech)',
+              fontWeight: 800,
+              letterSpacing: 2,
+            }}
+          >
+            EMPTY
+          </div>
+        )}
+
+        <div
+          style={{
+            height: 44,
+            borderRadius: 999,
+            background: 'linear-gradient(180deg, #353b4d 0%, #1d212e 100%)',
+            border: '3px solid #0b0d12',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 14,
+            fontSize: 13,
+            fontWeight: 800,
+            color: '#e5ebf7',
+          }}
+        >
+          <span>出战卡牌（从左到右触发）</span>
+          <span style={{ color: '#8f99b0', fontSize: 12 }}>· 同星叠放合星 · 拖至红区出售 · 双击快速上阵</span>
+        </div>
+
+        {activePick ? (
+          renderSellZone('right')
+        ) : (
+          <button
+            className="zzz-btn zzz-btn-primary"
+            style={{ height: 54, fontSize: 18 }}
+            disabled={!boardHasAnyCard}
+            onClick={onStartBattle}
+            title={!boardHasAnyCard ? '请至少拖入一张出战卡牌' : '开始自动战斗结算'}
+          >
+            <Swords size={20} />
+            <span>出战</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
