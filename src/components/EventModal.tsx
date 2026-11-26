@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Layers, Sparkles, X } from 'lucide-react';
 import { MAX_BENCH_SLOTS } from '../data/rounds';
+import { sound } from '../engine/sound';
 import type { CardInstance, GameEventDef } from '../types/game';
 import { GameCard } from './GameCard';
 
@@ -46,9 +47,11 @@ export const EventModal: React.FC<EventModalProps> = ({
       }
       if (e.key === 'ArrowLeft' && events.length > 1) {
         e.preventDefault();
+        sound.click();
         setSelectedId(events[0].id);
       } else if (e.key === 'ArrowRight' && events.length > 1) {
         e.preventDefault();
+        sound.click();
         setSelectedId(events[events.length - 1].id);
       } else if ((e.key === 'Enter' || e.key === ' ') && chosen) {
         e.preventDefault();
@@ -68,7 +71,7 @@ export const EventModal: React.FC<EventModalProps> = ({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 24,
-        gap: 22,
+        gap: 20,
         position: 'relative',
       }}
     >
@@ -82,52 +85,63 @@ export const EventModal: React.FC<EventModalProps> = ({
             cursor: 'pointer',
             fontSize: 13,
           }}
-          onClick={() => setShowDeck(true)}
+          onMouseEnter={() => sound.hover()}
+          onClick={() => {
+            sound.click();
+            setShowDeck(true);
+          }}
           title="查看当前出战阵容与备战仓库卡牌"
         >
           <Layers size={15} color="#d8ff00" />
-          <span>当前卡牌 ({totalOwned})</span>
+          <span>卡牌 ({totalOwned})</span>
           <span style={{ color: '#9aa4ba', fontSize: 12 }}>· 仓库 {benchCards.length}/{MAX_BENCH_SLOTS}</span>
         </button>
       )}
 
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#d8ff00', letterSpacing: 2, marginBottom: 4 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 900, color: '#d8ff00', letterSpacing: 2, marginBottom: 4 }}>
           ROUND {round} / 9 · EVENT
         </div>
-        <h2 style={{ margin: 0, fontSize: 26, fontWeight: 900 }}>请选择一个事件</h2>
+        <h2 style={{ margin: 0, fontSize: 25, fontWeight: 900 }}>请选择一个事件</h2>
       </div>
 
       <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap', justifyContent: 'center' }}>
-        {events.map((ev) => {
+        {events.map((ev, idx) => {
           const isSelected = ev.id === chosen?.id;
           return (
             <div
               key={ev.id}
-              onClick={() => setSelectedId(ev.id)}
-              onDoubleClick={() => onConfirm(ev)}
+              className="shop-card-deal"
               style={{
-                width: 304,
-                minHeight: 326,
-                borderRadius: 20,
-                background: 'linear-gradient(180deg, #98a2b3 0%, #d8dde6 14%, #c6cdd9 100%)',
+                animationDelay: `${idx * 0.06}s`,
+                width: 308,
+                minHeight: 336,
+                borderRadius: 22,
+                background:
+                  'radial-gradient(circle at 10% 8%, rgba(44, 242, 213, 0.35), transparent 28%), linear-gradient(180deg, #8e98ab 0%, #dfe3ec 16%, #c8cfdc 100%)',
                 border: isSelected ? '4px solid #d8ff00' : '4px solid #111',
                 boxShadow: isSelected
-                  ? '0 0 28px rgba(216, 255, 0, 0.42), 0 12px 26px rgba(0, 0, 0, 0.55)'
+                  ? '0 0 30px rgba(216, 255, 0, 0.44), 0 14px 28px rgba(0, 0, 0, 0.58)'
                   : '0 10px 24px rgba(0, 0, 0, 0.48)',
-                padding: 12,
+                padding: '12px 12px 10px',
                 cursor: 'pointer',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 10,
                 transform: isSelected ? 'translateY(-6px) scale(1.02)' : 'none',
-                transition: 'all 0.16s ease',
+                transition: 'transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease',
               }}
+              onMouseEnter={() => sound.hover()}
+              onClick={() => {
+                sound.click();
+                setSelectedId(ev.id);
+              }}
+              onDoubleClick={() => onConfirm(ev)}
             >
-              {/* Metal header */}
+              {/* Bolted Metal Header Pill (mirrors Snipaste 22-28-23) */}
               <div
                 style={{
-                  background: '#171a24',
+                  background: 'linear-gradient(180deg, #272c3a 0%, #151821 100%)',
                   color: '#fff',
                   borderRadius: 999,
                   border: '2.5px solid #0b0d12',
@@ -138,30 +152,52 @@ export const EventModal: React.FC<EventModalProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.18)',
                 }}
               >
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#68738a' }} />
+                <span className="plate-bolt" />
                 <span>{ev.name}</span>
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#68738a' }} />
+                <span className="plate-bolt" />
               </div>
 
-              {/* Inner dark slate */}
+              {/* Inner CRT Slate */}
               <div
                 style={{
                   flex: 1,
-                  background: 'linear-gradient(180deg, #1b1f29 0%, #12151d 100%)',
+                  background: 'linear-gradient(180deg, #1d212b 0%, #12151d 100%)',
                   borderRadius: 14,
-                  border: '2.5px solid #0b0d12',
+                  border: '3px solid #0b0d12',
                   padding: 18,
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
+                  position: 'relative',
+                  overflow: 'hidden',
                 }}
               >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    bottom: -8,
+                    right: -6,
+                    fontFamily: 'var(--font-display)',
+                    fontSize: 48,
+                    color: '#fff',
+                    opacity: 0.04,
+                    transform: 'rotate(-8deg)',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  SPOOKY
+                </span>
+
                 <div
                   style={{
+                    position: 'relative',
+                    zIndex: 1,
                     fontSize: 15.5,
-                    lineHeight: 1.7,
+                    lineHeight: 1.72,
                     color: '#f3f6fc',
                     fontWeight: 700,
                     whiteSpace: 'pre-line',
@@ -174,6 +210,8 @@ export const EventModal: React.FC<EventModalProps> = ({
                 {ev.tagBadge && (
                   <div
                     style={{
+                      position: 'relative',
+                      zIndex: 1,
                       alignSelf: 'flex-start',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -192,6 +230,25 @@ export const EventModal: React.FC<EventModalProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Bottom Micro Industrial Tag */}
+              <div
+                aria-hidden="true"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 18,
+                  fontSize: 9,
+                  fontFamily: 'var(--font-tech)',
+                  fontWeight: 900,
+                  color: '#464e61',
+                }}
+              >
+                <span>•</span>
+                <span>▮▯▮</span>
+                <span>•</span>
+              </div>
             </div>
           );
         })}
@@ -201,6 +258,7 @@ export const EventModal: React.FC<EventModalProps> = ({
         className="zzz-btn zzz-btn-confirm"
         style={{ fontSize: 17 }}
         disabled={!chosen}
+        onMouseEnter={() => sound.hover()}
         onClick={() => chosen && onConfirm(chosen)}
       >
         <span
@@ -237,6 +295,7 @@ export const EventModal: React.FC<EventModalProps> = ({
           onClick={() => setShowDeck(false)}
         >
           <div
+            className="modal-pop-in"
             style={{
               width: 'min(920px, 94vw)',
               maxHeight: '84vh',
@@ -331,6 +390,10 @@ interface StarterGrantModalProps {
 
 export const StarterGrantModal: React.FC<StarterGrantModalProps> = ({ cards, disabled = false, onConfirm }) => {
   useEffect(() => {
+    sound.giftOpen();
+  }, []);
+
+  useEffect(() => {
     if (disabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -355,21 +418,30 @@ export const StarterGrantModal: React.FC<StarterGrantModalProps> = ({ cards, dis
       }}
     >
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: '#3dd46a', letterSpacing: 2, marginBottom: 4 }}>
-          飞弹礼盒已开启
+        <div style={{ fontSize: 13, fontWeight: 900, color: '#3dd46a', letterSpacing: 2, marginBottom: 4 }}>
+          ★ 飞弹礼盒已开启 ★
         </div>
-        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900 }}>获得卡牌</h2>
+        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900 }}>获得初始卡牌</h2>
       </div>
 
       <div style={{ display: 'flex', gap: 22, justifyContent: 'center', flexWrap: 'wrap' }}>
-        {cards.map((card) => (
-          <div key={card.uid} style={{ width: 215 }}>
+        {cards.map((card, idx) => (
+          <div
+            key={card.uid}
+            className="shop-card-deal"
+            style={{ width: 222, animationDelay: `${idx * 0.08}s` }}
+          >
             <GameCard cardId={card.cardId} star={card.star} />
           </div>
         ))}
       </div>
 
-      <button className="zzz-btn zzz-btn-confirm" style={{ fontSize: 17 }} onClick={onConfirm}>
+      <button
+        className="zzz-btn zzz-btn-confirm"
+        style={{ fontSize: 17 }}
+        onMouseEnter={() => sound.hover()}
+        onClick={onConfirm}
+      >
         <span
           style={{
             width: 24,

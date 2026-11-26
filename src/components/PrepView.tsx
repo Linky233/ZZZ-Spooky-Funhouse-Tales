@@ -15,12 +15,19 @@ import {
 } from 'lucide-react';
 import { MAX_BENCH_SLOTS, MAX_BOARD_SLOTS } from '../data/rounds';
 import { canMergeCards, previewSellCard } from '../engine/merge';
+import { sound } from '../engine/sound';
 import type { CardInstance, RoundConfig } from '../types/game';
 import { GameCard } from './GameCard';
 
 export interface CardLoc {
   zone: 'bench' | 'board';
   index: number;
+}
+
+export interface MergeFlashInfo {
+  loc: CardLoc;
+  star: number;
+  key: number;
 }
 
 interface PrepViewProps {
@@ -31,6 +38,7 @@ interface PrepViewProps {
   hasShop: boolean;
   benchPage: 0 | 1;
   detailMode: boolean;
+  lastMerge?: MergeFlashInfo | null;
   isActive?: boolean;
   onChangeBenchPage: (page: 0 | 1) => void;
   onToggleDetailMode: () => void;
@@ -42,6 +50,17 @@ interface PrepViewProps {
   onStartBattle: () => void;
 }
 
+const EmptyBenchGlyph: React.FC = () => (
+  <div className="bench-empty-emblem">
+    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <path d="M9 8 L5 11 L9 29" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" opacity="0.55" />
+      <rect x="12" y="6" width="17" height="23" rx="3.5" stroke="currentColor" strokeWidth="2.4" />
+      <path d="M20.5 12 L22.2 15.8 L26 17.5 L22.2 19.2 L20.5 23 L18.8 19.2 L15 17.5 L18.8 15.8 Z" fill="currentColor" />
+    </svg>
+    <span>- EMPTY -</span>
+  </div>
+);
+
 export const PrepView: React.FC<PrepViewProps> = ({
   roundCfg,
   bench,
@@ -50,6 +69,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
   hasShop,
   benchPage,
   detailMode,
+  lastMerge = null,
   isActive = true,
   onChangeBenchPage,
   onToggleDetailMode,
@@ -76,7 +96,6 @@ export const PrepView: React.FC<PrepViewProps> = ({
   const selected = resolvePick(selectedPick);
   const activePick = dragging ?? selected;
 
-  // Clean up stale pick state if underlying slot changed (e.g. T sort, restart, or phase overlay)
   useEffect(() => {
     if (selectedPick && !selected) {
       setSelectedPick(null);
@@ -95,7 +114,6 @@ export const PrepView: React.FC<PrepViewProps> = ({
     }
   }, [isActive]);
 
-  // Allow Escape to cancel active card selection in PrepView
   useEffect(() => {
     if (!isActive || !selected) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -136,6 +154,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
   };
 
   const handleDragStart = (loc: CardLoc, card: CardInstance) => (e: React.DragEvent<HTMLDivElement>) => {
+    sound.cardPickup();
     setDraggingPick({ loc, uid: card.uid });
     setSelectedPick(null);
     e.dataTransfer.effectAllowed = 'move';
@@ -181,6 +200,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
   const handleSlotClick = (loc: CardLoc, card: CardInstance | null) => {
     if (selected) {
       if (isSameLoc(selected.loc, loc)) {
+        sound.click();
         setSelectedPick(null);
         return;
       }
@@ -189,6 +209,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
       return;
     }
     if (card) {
+      sound.cardPickup();
       setSelectedPick({ loc, uid: card.uid });
     }
   };
@@ -202,6 +223,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
     if (pageFlipTimerRef.current === null && benchPage !== targetPage) {
       pageFlipTimerRef.current = window.setTimeout(() => {
         pageFlipTimerRef.current = null;
+        sound.click();
         onChangeBenchPage(targetPage);
       }, 280);
     }
@@ -234,14 +256,14 @@ export const PrepView: React.FC<PrepViewProps> = ({
           )}
           <span>{sellPreview.label}</span>
         </div>
-        <span style={{ fontSize: 11, opacity: 0.9 }}>拖放或点击出售</span>
+        <span style={{ fontSize: 11, opacity: 0.92 }}>拖放或点击出售</span>
       </div>
     );
   };
 
   return (
     <div className="prep-main">
-      {/* Bench Controls Row */}
+      {/* Bench Controls & Folder Tab Row */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="zzz-pill" style={{ fontSize: 13 }}>
@@ -256,25 +278,23 @@ export const PrepView: React.FC<PrepViewProps> = ({
           </div>
 
           {selected && (
-            <div
-              className="zzz-pill"
-              style={{ borderColor: '#d8ff00', color: '#d8ff00', fontSize: 12 }}
-            >
-              已选中卡牌：点击目标槽位移动/合成，或点击下方红区出售（再次点击取消）
+            <div className="zzz-pill" style={{ borderColor: '#d8ff00', color: '#d8ff00', fontSize: 12 }}>
+              已选中卡牌：点击目标槽位移动/合成，或点击红区出售（再次点击取消）
             </div>
           )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div className="zzz-pill" style={{ fontSize: 13 }}>
-            <span style={{ fontFamily: 'var(--font-tech)' }}>
-              备战 {benchCount} / {MAX_BENCH_SLOTS}
+            <span style={{ fontFamily: 'var(--font-tech)', fontSize: 15 }}>
+              {benchCount} / {MAX_BENCH_SLOTS}
             </span>
-            <span style={{ opacity: 0.6 }}>· 第 {benchPage + 1}/2 页</span>
+            <span style={{ opacity: 0.65 }}>· 第 {benchPage + 1}/2 页</span>
           </div>
           <button
             className="zzz-pill"
             style={{ cursor: 'pointer', fontSize: 13 }}
+            onMouseEnter={() => sound.hover()}
             onClick={() => {
               setSelectedPick(null);
               onSortBench();
@@ -292,6 +312,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
               borderColor: detailMode ? '#d8ff00' : undefined,
               color: detailMode ? '#d8ff00' : undefined,
             }}
+            onMouseEnter={() => sound.hover()}
             onClick={onToggleDetailMode}
           >
             <span className="keycap">F</span>
@@ -306,11 +327,14 @@ export const PrepView: React.FC<PrepViewProps> = ({
         <button
           className="zzz-btn"
           style={{
-            padding: '26px 8px',
+            padding: '24px 8px',
             borderRadius: 12,
             borderColor: hoverTarget === 'page-prev' ? '#d8ff00' : undefined,
           }}
-          onClick={() => onChangeBenchPage(benchPage === 0 ? 1 : 0)}
+          onClick={() => {
+            sound.click();
+            onChangeBenchPage(benchPage === 0 ? 1 : 0);
+          }}
           onDragOver={handlePageBtnDragOver('page-prev', benchPage === 0 ? 1 : 0)}
           onDragLeave={(e) => {
             clearPageFlipTimer();
@@ -326,8 +350,11 @@ export const PrepView: React.FC<PrepViewProps> = ({
             const card = bench[benchIdx];
             const loc: CardLoc = { zone: 'bench', index: benchIdx };
             const key = `bench-${benchIdx}`;
-            const isMergeable = Boolean(activePick && card && canMergeCards(activePick.card, card));
+            const isMergeable = Boolean(
+              activePick && !isSameLoc(activePick.loc, loc) && card && canMergeCards(activePick.card, card),
+            );
             const isSelected = Boolean(selected && isSameLoc(selected.loc, loc));
+            const mergedHere = Boolean(lastMerge && isSameLoc(lastMerge.loc, loc));
 
             return (
               <div
@@ -349,24 +376,13 @@ export const PrepView: React.FC<PrepViewProps> = ({
               >
                 {card ? (
                   <div style={{ width: '100%', position: 'relative' }}>
+                    {mergedHere && lastMerge && (
+                      <div key={lastMerge.key} className="merge-burst-badge">
+                        ★ 升至 {lastMerge.star}星!
+                      </div>
+                    )}
                     {isMergeable && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: -10,
-                          left: '50%',
-                          transform: 'translateX(-50%)',
-                          zIndex: 10,
-                          background: '#32ff7e',
-                          color: '#111',
-                          border: '2px solid #111',
-                          borderRadius: 999,
-                          padding: '1px 8px',
-                          fontSize: 11,
-                          fontWeight: 900,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                      <div className="merge-hint-pill">
                         <Sparkles size={11} style={{ verticalAlign: '-1px', marginRight: 2 }} />
                         可升星!
                       </div>
@@ -380,14 +396,14 @@ export const PrepView: React.FC<PrepViewProps> = ({
                       draggable
                       selected={isSelected}
                       mergeHighlight={isMergeable}
+                      justMerged={mergedHere}
+                      onMouseEnter={() => sound.hover()}
                       onDragStart={handleDragStart(loc, card)}
                       onDragEnd={handleDragEnd}
                     />
                   </div>
                 ) : (
-                  <span style={{ fontFamily: 'var(--font-tech)', fontSize: 12, color: '#6b748a', fontWeight: 700 }}>
-                    - EMPTY -
-                  </span>
+                  <EmptyBenchGlyph />
                 )}
               </div>
             );
@@ -397,11 +413,14 @@ export const PrepView: React.FC<PrepViewProps> = ({
         <button
           className="zzz-btn"
           style={{
-            padding: '26px 8px',
+            padding: '24px 8px',
             borderRadius: 12,
             borderColor: hoverTarget === 'page-next' ? '#d8ff00' : undefined,
           }}
-          onClick={() => onChangeBenchPage(benchPage === 0 ? 1 : 0)}
+          onClick={() => {
+            sound.click();
+            onChangeBenchPage(benchPage === 0 ? 1 : 0);
+          }}
           onDragOver={handlePageBtnDragOver('page-next', benchPage === 0 ? 1 : 0)}
           onDragLeave={(e) => {
             clearPageFlipTimer();
@@ -415,6 +434,13 @@ export const PrepView: React.FC<PrepViewProps> = ({
 
       {/* Lower Active Battle Lineup (6 Slots, Left-to-Right Resolution) */}
       <div className="board-tray">
+        <div className="chassis-sticker-left" aria-hidden="true">
+          SPOOKY!
+        </div>
+        <div className="chassis-sticker-right" aria-hidden="true">
+          CAT★
+        </div>
+
         <div className="board-grid">
           {Array.from({ length: MAX_BOARD_SLOTS }).map((_, slotIdx) => {
             const isUnlocked = slotIdx < roundCfg.unlockedSlots;
@@ -424,8 +450,11 @@ export const PrepView: React.FC<PrepViewProps> = ({
             const key = `board-${slotIdx}`;
             const isOpeningSlot = slotIdx === 0;
             const isClosingSlot = isUnlocked && slotIdx === roundCfg.unlockedSlots - 1;
-            const isMergeable = Boolean(isUnlocked && activePick && card && canMergeCards(activePick.card, card));
+            const isMergeable = Boolean(
+              isUnlocked && activePick && !isSameLoc(activePick.loc, loc) && card && canMergeCards(activePick.card, card),
+            );
             const isSelected = Boolean(selected && isSameLoc(selected.loc, loc));
+            const mergedHere = Boolean(lastMerge && isSameLoc(lastMerge.loc, loc));
 
             return (
               <div key={key} className="board-slot-wrap">
@@ -444,32 +473,17 @@ export const PrepView: React.FC<PrepViewProps> = ({
                 >
                   {!isUnlocked ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                      <Lock size={28} opacity={0.65} />
+                      <Lock size={28} opacity={0.68} />
                       <span style={{ fontSize: 13, fontWeight: 800 }}>{roundsUntilUnlock}回合后解锁</span>
                     </div>
                   ) : card ? (
                     <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'stretch', position: 'relative' }}>
-                      {isMergeable && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: -10,
-                            left: '50%',
-                            transform: 'translateX(-50%)',
-                            zIndex: 10,
-                            background: '#32ff7e',
-                            color: '#111',
-                            border: '2px solid #111',
-                            borderRadius: 999,
-                            padding: '1px 8px',
-                            fontSize: 11,
-                            fontWeight: 900,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          可升星!
+                      {mergedHere && lastMerge && (
+                        <div key={lastMerge.key} className="merge-burst-badge">
+                          ★ 升至 {lastMerge.star}星!
                         </div>
                       )}
+                      {isMergeable && <div className="merge-hint-pill">可升星!</div>}
                       <GameCard
                         cardId={card.cardId}
                         star={card.star}
@@ -477,6 +491,8 @@ export const PrepView: React.FC<PrepViewProps> = ({
                         draggable
                         selected={isSelected}
                         mergeHighlight={isMergeable}
+                        justMerged={mergedHere}
+                        onMouseEnter={() => sound.hover()}
                         onDragStart={handleDragStart(loc, card)}
                         onDragEnd={handleDragEnd}
                       />
@@ -489,10 +505,10 @@ export const PrepView: React.FC<PrepViewProps> = ({
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: 8,
-                        color: '#8892a8',
+                        color: '#8e98ad',
                       }}
                     >
-                      <ArrowDownToLine size={28} opacity={0.75} />
+                      <ArrowDownToLine size={28} opacity={0.8} />
                       <span style={{ fontSize: 14, fontWeight: 800 }}>待装填</span>
                     </div>
                   )}
@@ -509,20 +525,25 @@ export const PrepView: React.FC<PrepViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Controls / Dynamic Red Sell Zones */}
+      {/* Bottom Controls / Bolted Plate / Dynamic Red Sell Zones */}
       <div className="prep-bottom-bar">
         {activePick ? (
           renderSellZone('left')
         ) : hasShop ? (
-          <button className="zzz-btn" style={{ height: 54 }} onClick={onBackToShop}>
+          <button
+            className="zzz-btn"
+            style={{ height: 52 }}
+            onMouseEnter={() => sound.hover()}
+            onClick={onBackToShop}
+          >
             <span className="keycap">B</span>
             <ShoppingBag size={18} color="#ffe226" />
-            <span>返回商店</span>
+            <span>商店</span>
           </button>
         ) : (
           <div
             style={{
-              height: 54,
+              height: 52,
               borderRadius: 14,
               border: '3px solid #0b0d12',
               background: '#222633',
@@ -539,23 +560,18 @@ export const PrepView: React.FC<PrepViewProps> = ({
           </div>
         )}
 
-        <div
-          style={{
-            height: 44,
-            borderRadius: 999,
-            background: 'linear-gradient(180deg, #353b4d 0%, #1d212e 100%)',
-            border: '3px solid #0b0d12',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 14,
-            fontSize: 13,
-            fontWeight: 800,
-            color: '#e5ebf7',
-          }}
-        >
-          <span>出战卡牌（从左到右触发）</span>
-          <span style={{ color: '#8f99b0', fontSize: 12 }}>· 同星叠放合星 · 拖至红区出售 · 双击快速上阵</span>
+        <div className="prep-bolted-plate">
+          <span className="plate-bolt" aria-hidden="true" />
+          <span className="plate-watermark" aria-hidden="true">
+            BATTLE BATTLE BATTLE
+          </span>
+          <span style={{ position: 'relative', zIndex: 2, fontWeight: 900, fontSize: 14 }}>
+            出战卡牌（从左到右结算 · 同星叠放合星 · 双击上阵）
+          </span>
+          <span className="plate-watermark" aria-hidden="true">
+            BATTLE BATTLE BATTLE
+          </span>
+          <span className="plate-bolt" aria-hidden="true" />
         </div>
 
         {activePick ? (
@@ -563,8 +579,9 @@ export const PrepView: React.FC<PrepViewProps> = ({
         ) : (
           <button
             className="zzz-btn zzz-btn-primary"
-            style={{ height: 54, fontSize: 18 }}
+            style={{ height: 52, fontSize: 18 }}
             disabled={!boardHasAnyCard}
+            onMouseEnter={() => sound.hover()}
             onClick={onStartBattle}
             title={!boardHasAnyCard ? '请至少拖入一张出战卡牌' : '开始自动战斗结算'}
           >

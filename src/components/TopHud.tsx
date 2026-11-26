@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { BookOpen, Coins, Heart, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Coins, Heart, Music, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react';
 import { MAX_HEARTS, MAX_ROUNDS } from '../data/rounds';
+import { sound } from '../engine/sound';
 
 interface TopHudProps {
   round: number;
@@ -8,8 +9,10 @@ interface TopHudProps {
   charge: number;
   gold: number;
   muted: boolean;
+  bgmEnabled?: boolean;
   showGold?: boolean;
   onToggleMute: () => void;
+  onToggleBgm?: () => void;
   onOpenCodex: () => void;
   onRestart: () => void;
 }
@@ -20,18 +23,47 @@ export const TopHud: React.FC<TopHudProps> = ({
   charge,
   gold,
   muted,
+  bgmEnabled = true,
   showGold = true,
   onToggleMute,
+  onToggleBgm,
   onOpenCodex,
   onRestart,
 }) => {
   const [confirmRestart, setConfirmRestart] = useState(false);
+  const [goldPop, setGoldPop] = useState<{ key: number; delta: number } | null>(null);
+  const [chargePop, setChargePop] = useState<{ key: number; delta: number } | null>(null);
+
+  const prevGoldRef = useRef(gold);
+  const prevChargeRef = useRef(charge);
 
   useEffect(() => {
     if (!confirmRestart) return;
     const id = window.setTimeout(() => setConfirmRestart(false), 2800);
     return () => window.clearTimeout(id);
   }, [confirmRestart]);
+
+  useEffect(() => {
+    const diff = gold - prevGoldRef.current;
+    prevGoldRef.current = gold;
+    if (diff !== 0) {
+      const key = Date.now() + Math.random();
+      setGoldPop({ key, delta: diff });
+      const t = window.setTimeout(() => setGoldPop((p) => (p?.key === key ? null : p)), 900);
+      return () => window.clearTimeout(t);
+    }
+  }, [gold]);
+
+  useEffect(() => {
+    const diff = charge - prevChargeRef.current;
+    prevChargeRef.current = charge;
+    if (diff !== 0) {
+      const key = Date.now() + Math.random();
+      setChargePop({ key, delta: diff });
+      const t = window.setTimeout(() => setChargePop((p) => (p?.key === key ? null : p)), 1050);
+      return () => window.clearTimeout(t);
+    }
+  }, [charge]);
 
   const padded = String(Math.max(0, gold)).padStart(8, '0');
   const leadingZeros = padded.slice(0, padded.length - String(Math.max(0, gold)).length);
@@ -48,7 +80,9 @@ export const TopHud: React.FC<TopHudProps> = ({
             borderColor: confirmRestart ? '#ff621f' : undefined,
             color: confirmRestart ? '#ffae33' : undefined,
           }}
+          onMouseEnter={() => sound.hover()}
           onClick={() => {
+            sound.click();
             if (confirmRestart) {
               setConfirmRestart(false);
               onRestart();
@@ -76,6 +110,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                   fill={alive ? '#ff3377' : '#252936'}
                   color={alive ? '#111' : '#555d73'}
                   strokeWidth={2.4}
+                  style={{ transition: 'transform 0.25s ease', transform: alive ? 'scale(1)' : 'scale(0.88)' }}
                 />
               );
             })}
@@ -83,7 +118,8 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
 
         <div
-          className="charge-pill"
+          className={`charge-pill ${chargePop ? 'hud-value-pop' : ''}`}
+          style={{ position: 'relative' }}
           title={`当前蓄能 ${charge} 点：所有「飞弹」攻击卡出手时连击 +${bonusHits}`}
         >
           <Zap size={16} fill="#e291ff" color="#fff" />
@@ -103,9 +139,19 @@ export const TopHud: React.FC<TopHudProps> = ({
               飞弹+{bonusHits}段
             </span>
           )}
+          {chargePop && chargePop.delta > 0 && (
+            <span key={chargePop.key} className="hud-delta-float charge">
+              +{chargePop.delta}⚡
+            </span>
+          )}
         </div>
 
-        <button className="zzz-pill" style={{ cursor: 'pointer' }} onClick={onOpenCodex}>
+        <button
+          className="zzz-pill"
+          style={{ cursor: 'pointer' }}
+          onMouseEnter={() => sound.hover()}
+          onClick={onOpenCodex}
+        >
           <BookOpen size={15} color="#d8ff00" />
           <span>推荐 / 图鉴</span>
           <span className="keycap">Tab</span>
@@ -114,13 +160,33 @@ export const TopHud: React.FC<TopHudProps> = ({
 
       <div className="hud-group">
         {showGold && (
-          <div className="coin-display" title="当前金币">
+          <div
+            className={`coin-display ${goldPop ? 'hud-value-pop' : ''}`}
+            style={{ position: 'relative' }}
+            title="当前金币"
+          >
             <span>
               <span className="coin-zero-pad">{leadingZeros}</span>
               <span>{activeDigits}</span>
             </span>
             <Coins size={20} color="#ffcb2b" fill="#ff9f1a" />
+            {goldPop && (
+              <span key={goldPop.key} className={`hud-delta-float ${goldPop.delta > 0 ? 'gain' : 'spend'}`}>
+                {goldPop.delta > 0 ? `+${goldPop.delta}` : goldPop.delta}
+              </span>
+            )}
           </div>
+        )}
+
+        {onToggleBgm && (
+          <button
+            className="zzz-pill"
+            style={{ cursor: 'pointer', padding: '6px 10px', opacity: bgmEnabled && !muted ? 1 : 0.55 }}
+            onClick={onToggleBgm}
+            title={bgmEnabled ? '关闭背景音乐' : '开启背景音乐'}
+          >
+            <Music size={17} color={bgmEnabled && !muted ? '#33f2d6' : '#8a94a8'} />
+          </button>
         )}
 
         <button

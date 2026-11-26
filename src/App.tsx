@@ -25,7 +25,7 @@ import { BattleView } from './components/BattleView';
 import { CodexModal } from './components/CodexModal';
 import { EventModal, StarterGrantModal } from './components/EventModal';
 import { PhaseBanner } from './components/PhaseBanner';
-import { type CardLoc, PrepView } from './components/PrepView';
+import { type CardLoc, type MergeFlashInfo, PrepView } from './components/PrepView';
 import { FinalResultModal, RoundResultModal } from './components/ResultModal';
 import { ShopView } from './components/ShopView';
 import { StartScreen } from './components/StartScreen';
@@ -75,6 +75,7 @@ export const App: React.FC = () => {
   const [board, setBoard] = useState<Array<CardInstance | null>>(() => Array(MAX_BOARD_SLOTS).fill(null));
   const [benchPage, setBenchPage] = useState<0 | 1>(0);
   const [detailMode, setDetailMode] = useState(false);
+  const [lastMerge, setLastMerge] = useState<MergeFlashInfo | null>(null);
 
   const [currentEvents, setCurrentEvents] = useState<GameEventDef[]>([STARTER_BOX_EVENT]);
   const [starterGrant, setStarterGrant] = useState<CardInstance[]>([]);
@@ -88,9 +89,33 @@ export const App: React.FC = () => {
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [bgmEnabled, setBgmEnabled] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const roundCfg = getRoundConfig(round);
+
+  // Switch BGM tempo/mood dynamically between calm prep/shop and intense combat
+  useEffect(() => {
+    const mood = phase === 'battle' || phase === 'battle_banner' ? 'battle' : 'calm';
+    sound.setBgmMood(mood);
+  }, [phase]);
+
+  // Unlock procedural BGM on first user pointer/key gesture
+  useEffect(() => {
+    const unlockAudio = () => {
+      if (!sound.muted && sound.bgmEnabled) {
+        sound.startBgm();
+      }
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('keydown', unlockAudio);
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
 
   const pushToast = useCallback((text: string) => {
     const id = Date.now() + Math.random();
@@ -102,6 +127,7 @@ export const App: React.FC = () => {
 
   const startNewRun = useCallback(() => {
     sound.click();
+    sound.startBgm('calm');
     setRound(1);
     setHearts(MAX_HEARTS);
     setGold(0);
@@ -111,6 +137,7 @@ export const App: React.FC = () => {
     setBoard(Array(MAX_BOARD_SLOTS).fill(null));
     setBenchPage(0);
     setDetailMode(false);
+    setLastMerge(null);
     setHasShopThisRound(false);
     setShopSlots([]);
     setFreeRefreshes(0);
@@ -151,7 +178,6 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Shop event (Rounds 2..9)
       if (chosen.bonusGold) {
         setGold((g) => g + chosen.bonusGold!);
         pushToast(`事件奖励：获得 ${chosen.bonusGold} 枚金币！`);
@@ -238,6 +264,11 @@ export const App: React.FC = () => {
           setBench(nextBench);
           setBoard(nextBoard);
           sound.merge(outcome.upgradedCard.star);
+          const flashKey = Date.now() + Math.random();
+          setLastMerge({ loc: to, star: outcome.upgradedCard.star, key: flashKey });
+          window.setTimeout(() => {
+            setLastMerge((cur) => (cur?.key === flashKey ? null : cur));
+          }, 950);
           if (outcome.bonusGold > 0) {
             setGold((g) => g + outcome.bonusGold);
           }
@@ -246,12 +277,11 @@ export const App: React.FC = () => {
         }
       }
 
-      // Move or swap
       setAt(to, source);
       setAt(from, target);
       setBench(nextBench);
       setBoard(nextBoard);
-      sound.click();
+      sound.cardPlace();
     },
     [bench, board, pushToast],
   );
@@ -261,7 +291,6 @@ export const App: React.FC = () => {
       const card = bench[benchIndex];
       if (!card) return;
 
-      // Prefer merging into an existing board match first!
       for (let i = 0; i < roundCfg.unlockedSlots; i++) {
         const existing = board[i];
         if (existing && canMergeCards(card, existing)) {
@@ -270,7 +299,6 @@ export const App: React.FC = () => {
         }
       }
 
-      // Otherwise place into first empty unlocked board slot
       for (let i = 0; i < roundCfg.unlockedSlots; i++) {
         if (!board[i]) {
           handleMoveOrMerge({ zone: 'bench', index: benchIndex }, { zone: 'board', index: i });
@@ -290,7 +318,6 @@ export const App: React.FC = () => {
 
       const preview = previewSellCard(card, charge);
 
-      // Remove sold card first so bench has space if 蓄势技巧 spawns 3 cards
       const nextBench = [...bench];
       const nextBoard = [...board];
       if (loc.zone === 'bench') nextBench[loc.index] = null;
@@ -332,7 +359,7 @@ export const App: React.FC = () => {
   );
 
   const handleSortBench = useCallback(() => {
-    sound.click();
+    sound.cardPlace();
     setBench((prev) => {
       const items = prev.filter((c): c is CardInstance => c !== null);
       items.sort((a, b) => {
@@ -365,7 +392,6 @@ export const App: React.FC = () => {
   const handleBattlePlaybackComplete = useCallback(() => {
     if (!battleResult) return;
 
-    // Apply card-generated gold & spawned 动能积蓄 cards immediately
     if (battleResult.goldFromCards > 0) {
       setGold((g) => g + battleResult.goldFromCards);
     }
@@ -393,6 +419,7 @@ export const App: React.FC = () => {
     if (battleResult.passed) {
       sound.victory();
     } else {
+      sound.heartBreak();
       sound.defeat();
       setHearts((h) => Math.max(0, h - 1));
     }
@@ -432,7 +459,6 @@ export const App: React.FC = () => {
       return;
     }
 
-    // Grant round rewards (base gold always granted, +1 per reached extra milestone)
     let rewardGold = roundCfg.baseGold;
     if (battleResult.bonus1Hit) rewardGold += 1;
     if (battleResult.bonus2Hit) rewardGold += 1;
@@ -443,18 +469,19 @@ export const App: React.FC = () => {
     setPhase('round_banner');
   }, [battleResult, board, hearts, record, round, roundCfg.baseGold]);
 
-  // Global keyboard shortcuts matching ZZZ controls (capture phase prevents Escape leaking to banners)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        sound.click();
         setShowCodex((v) => !v);
         return;
       }
       if (e.key === 'Escape' && showCodex) {
         e.preventDefault();
         e.stopImmediatePropagation();
+        sound.click();
         setShowCodex(false);
         return;
       }
@@ -488,8 +515,17 @@ export const App: React.FC = () => {
 
   const toggleMute = () => {
     const next = !muted;
-    sound.muted = next;
+    sound.setMuted(next);
     setMuted(next);
+  };
+
+  const toggleBgm = () => {
+    const next = !bgmEnabled;
+    sound.setBgmEnabled(next);
+    setBgmEnabled(next);
+    if (next && !muted) {
+      sound.click();
+    }
   };
 
   const allOwnedCards = [...bench, ...board].filter((c): c is CardInstance => c !== null);
@@ -516,6 +552,10 @@ export const App: React.FC = () => {
       {phase === 'start' && (
         <StartScreen
           record={record}
+          muted={muted}
+          bgmEnabled={bgmEnabled}
+          onToggleMute={toggleMute}
+          onToggleBgm={toggleBgm}
           onStart={startNewRun}
           onOpenCodex={() => {
             sound.click();
@@ -532,7 +572,9 @@ export const App: React.FC = () => {
             charge={charge}
             gold={gold}
             muted={muted}
+            bgmEnabled={bgmEnabled}
             onToggleMute={toggleMute}
+            onToggleBgm={toggleBgm}
             onOpenCodex={() => {
               sound.click();
               setShowCodex(true);
@@ -580,7 +622,11 @@ export const App: React.FC = () => {
             />
           )}
 
-          {(phase === 'prep' || phase === 'round_banner' || phase === 'battle_banner' || phase === 'round_result' || phase === 'final_result') && (
+          {(phase === 'prep' ||
+            phase === 'round_banner' ||
+            phase === 'battle_banner' ||
+            phase === 'round_result' ||
+            phase === 'final_result') && (
             <PrepView
               roundCfg={roundCfg}
               bench={bench}
@@ -589,6 +635,7 @@ export const App: React.FC = () => {
               hasShop={hasShopThisRound}
               benchPage={benchPage}
               detailMode={detailMode}
+              lastMerge={lastMerge}
               isActive={phase === 'prep' && !showCodex}
               onChangeBenchPage={setBenchPage}
               onToggleDetailMode={() => {
@@ -614,6 +661,10 @@ export const App: React.FC = () => {
           roundCfg={roundCfg}
           hearts={hearts}
           charge={charge}
+          muted={muted}
+          bgmEnabled={bgmEnabled}
+          onToggleMute={toggleMute}
+          onToggleBgm={toggleBgm}
           initialBoard={board}
           result={battleResult}
           onComplete={handleBattlePlaybackComplete}

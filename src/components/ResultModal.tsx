@@ -2,8 +2,41 @@ import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Coins, Flame, Heart, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import { getCardDef } from '../data/cards';
 import { MAX_HEARTS, MAX_ROUNDS } from '../data/rounds';
+import { sound } from '../engine/sound';
 import type { BattleResult, CardInstance, RoundConfig } from '../types/game';
 import { GameCard } from './GameCard';
+
+function useAnimatedCounter(target: number, durationMs = 520): number {
+  const [val, setVal] = useState(0);
+
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    let lastTickStep = 0;
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(target * eased);
+      setVal(next);
+
+      const tickBucket = Math.floor(t * 7);
+      if (tickBucket > lastTickStep && target > 0) {
+        lastTickStep = tickBucket;
+        sound.scoreTick();
+      }
+
+      if (t < 1) {
+        raf = requestAnimationFrame(step);
+      }
+    };
+
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [durationMs, target]);
+
+  return val;
+}
 
 interface RoundResultModalProps {
   roundCfg: RoundConfig;
@@ -23,9 +56,10 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   onContinue,
 }) => {
   const [showDetails, setShowDetails] = useState(false);
+  const animatedScore = useAnimatedCounter(result.finalScore, 520);
 
   const isFinalRound = roundCfg.round === MAX_ROUNDS;
-  const scorePct = Math.min(100, Math.round((result.finalScore / Math.max(1, roundCfg.target)) * 100));
+  const scorePct = Math.min(100, Math.round((animatedScore / Math.max(1, roundCfg.target)) * 100));
   const storedSpawnCount = Math.max(0, result.spawnedCards.length - spawnOverflowCount);
 
   useEffect(() => {
@@ -58,7 +92,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
       }}
       onClick={onContinue}
     >
-      <div className={result.passed ? 'victory-graffiti' : 'defeat-graffiti'}>
+      <div className={`${result.passed ? 'victory-graffiti' : 'defeat-graffiti'} modal-pop-in`}>
         {result.passed ? 'VICTORY' : 'FAILED'}
       </div>
 
@@ -87,102 +121,119 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         </div>
       )}
 
-      {/* Blue/Orange Score Ratio Bar */}
-      <div
-        style={{
-          width: 'min(480px, 86vw)',
-          height: 28,
-          borderRadius: 999,
-          background: '#171b26',
-          border: '3px solid #0b0d12',
-          position: 'relative',
-          overflow: 'hidden',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
+      {/* Blue/Orange Score Ratio Bar with Left Flame Badge */}
+      <div style={{ position: 'relative', width: 'min(490px, 86vw)', display: 'flex', alignItems: 'center' }}>
         <div
           style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: `${scorePct}%`,
-            background: result.passed
-              ? 'linear-gradient(90deg, #4b5eff 0%, #27c7ff 100%)'
-              : 'linear-gradient(90deg, #ff385c 0%, #ff8224 100%)',
-          }}
-        />
-        <span
-          style={{
-            position: 'relative',
-            zIndex: 2,
-            display: 'inline-flex',
+            width: 38,
+            height: 38,
+            borderRadius: '50%',
+            background: '#171b26',
+            border: '3px solid #0b0d12',
+            display: 'flex',
             alignItems: 'center',
-            gap: 6,
-            fontFamily: 'var(--font-tech)',
-            fontWeight: 900,
-            fontSize: 15,
-            textShadow: '0 2px 3px #000',
+            justifyContent: 'center',
+            position: 'relative',
+            zIndex: 3,
+            marginRight: -16,
+            boxShadow: '0 3px 0 #090b10',
           }}
         >
-          <Flame size={16} fill="#ffe226" color="#ff621f" />
-          {result.finalScore.toLocaleString()} / {roundCfg.target.toLocaleString()}
-        </span>
+          <Flame size={20} fill="#ffe226" color="#ff621f" />
+        </div>
+        <div
+          style={{
+            flex: 1,
+            height: 28,
+            borderRadius: 999,
+            background: '#171b26',
+            border: '3px solid #0b0d12',
+            position: 'relative',
+            overflow: 'hidden',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: `${scorePct}%`,
+              background: result.passed
+                ? 'linear-gradient(90deg, #4b5eff 0%, #27c7ff 100%)'
+                : 'linear-gradient(90deg, #ff385c 0%, #ff8224 100%)',
+              transition: 'width 0.08s linear',
+            }}
+          />
+          <span
+            style={{
+              position: 'relative',
+              zIndex: 2,
+              fontFamily: 'var(--font-tech)',
+              fontWeight: 900,
+              fontSize: 15,
+              textShadow: '0 2px 3px #000, 1px 0 0 #000, -1px 0 0 #000',
+            }}
+          >
+            {animatedScore.toLocaleString()} / {roundCfg.target.toLocaleString()}
+          </span>
+        </div>
       </div>
 
-      {/* Rewards Breakdown */}
+      {/* Staggered Rewards Breakdown */}
       {!isFinalRound && hearts > 0 && (
-        <div style={{ width: 'min(420px, 86vw)', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+        <div style={{ width: 'min(430px, 86vw)', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
           <div style={{ textAlign: 'center', fontWeight: 900, fontSize: 15, color: '#d8e1f0' }}>获得奖励</div>
 
           {roundCfg.baseGold > 0 && (
-            <div className="zzz-pill" style={{ justifyContent: 'space-between', width: '100%' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-tech)', fontSize: 16 }}>
                 <Coins size={18} color="#ffe226" /> × {roundCfg.baseGold}
               </span>
-              <span style={{ background: '#2691ff', color: '#fff', borderRadius: 999, padding: '2px 12px', fontSize: 12 }}>
+              <span style={{ background: '#2691ff', color: '#111', fontWeight: 900, borderRadius: 999, padding: '2px 14px', fontSize: 12 }}>
                 基础
               </span>
             </div>
           )}
 
           {result.bonus1Hit && (
-            <div className="zzz-pill" style={{ justifyContent: 'space-between', width: '100%' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%', animationDelay: '0.08s' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-tech)', fontSize: 16 }}>
                 <Coins size={18} color="#ffe226" /> × 1
               </span>
-              <span style={{ background: '#ffab1a', color: '#111', borderRadius: 999, padding: '2px 12px', fontSize: 12 }}>
-                额外里程碑 1
+              <span style={{ background: '#ffab1a', color: '#111', fontWeight: 900, borderRadius: 999, padding: '2px 14px', fontSize: 12 }}>
+                额外
               </span>
             </div>
           )}
 
           {result.bonus2Hit && (
-            <div className="zzz-pill" style={{ justifyContent: 'space-between', width: '100%' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%', animationDelay: '0.16s' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-tech)', fontSize: 16 }}>
                 <Coins size={18} color="#ffe226" /> × 1
               </span>
-              <span style={{ background: '#ffab1a', color: '#111', borderRadius: 999, padding: '2px 12px', fontSize: 12 }}>
-                额外里程碑 2
+              <span style={{ background: '#ffab1a', color: '#111', fontWeight: 900, borderRadius: 999, padding: '2px 14px', fontSize: 12 }}>
+                额外
               </span>
             </div>
           )}
 
           {result.goldFromCards > 0 && (
-            <div className="zzz-pill" style={{ justifyContent: 'space-between', width: '100%' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%', animationDelay: '0.22s' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-tech)', fontSize: 16 }}>
                 <Coins size={18} color="#ffe226" /> × {result.goldFromCards}
               </span>
-              <span style={{ background: '#32ff7e', color: '#111', borderRadius: 999, padding: '2px 12px', fontSize: 12 }}>
+              <span style={{ background: '#32ff7e', color: '#111', fontWeight: 900, borderRadius: 999, padding: '2px 14px', fontSize: 12 }}>
                 卡牌效果
               </span>
             </div>
           )}
 
           {result.spawnedCards.length > 0 && (
-            <div className="zzz-pill" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%', animationDelay: '0.28s' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
                 <Sparkles size={15} color="#7ce8ff" />
                 {result.spawnedCards.map((c) => `${c.star}★${getCardDef(c.cardId).name}`).join('、')}
@@ -213,6 +264,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         style={{ cursor: 'pointer', fontSize: 12 }}
         onClick={(e) => {
           e.stopPropagation();
+          sound.click();
           setShowDetails((s) => !s);
         }}
       >
@@ -282,7 +334,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         </span>
         <span>{isFinalRound || hearts <= 0 ? '查看终局结算' : '进入下一回合'}</span>
       </button>
-      <div style={{ fontSize: 12, color: '#9aa4ba', fontWeight: 700 }}>点击空白区域或按空格键可直接继续</div>
+      <div style={{ fontSize: 12, color: '#9aa4ba', fontWeight: 700 }}>点击空白区域或按空格键可直接关闭</div>
     </div>
   );
 };
@@ -308,6 +360,14 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
   onRestart,
   onBackHome,
 }) => {
+  const animatedFinal = useAnimatedCounter(finalScore, 750);
+
+  useEffect(() => {
+    if (cleared) {
+      sound.finalVictory();
+    }
+  }, [cleared]);
+
   return (
     <div
       style={{
@@ -323,28 +383,41 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
       }}
     >
       <div
+        className="modal-pop-in"
         style={{
-          width: 'min(920px, 95vw)',
+          width: 'min(900px, 95vw)',
           borderRadius: 24,
           border: '4px solid #0b0d12',
           background: '#ebe7dc',
-          padding: 8,
-          boxShadow: '0 24px 68px rgba(0,0,0,0.75)',
+          padding: 9,
+          boxShadow: '0 24px 68px rgba(0,0,0,0.78)',
         }}
       >
         <div
           style={{
             borderRadius: 18,
             border: '3px solid #0b0d12',
-            background: 'linear-gradient(180deg, #2b1557 0%, #171a33 100%)',
+            background: 'linear-gradient(180deg, #2d135e 0%, #141936 100%)',
             padding: '22px 24px 20px',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             gap: 16,
+            position: 'relative',
+            overflow: 'hidden',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+          {/* Decorative comic stars */}
+          <svg
+            viewBox="0 0 800 180"
+            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 150, pointerEvents: 'none' }}
+            fill="none"
+          >
+            <path d="M58 28 L66 48 L88 48 L70 60 L76 80 L58 68 L40 80 L46 60 L28 48 L50 48 Z" fill="#ffb826" opacity="0.85" />
+            <path d="M710 18 L724 44 L754 34 L736 60 L758 80 L726 78 L718 106 L702 80 L674 86 L694 60 Z" fill="#b8297a" opacity="0.45" />
+          </svg>
+
+          <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <span className={cleared ? 'victory-graffiti' : 'defeat-graffiti'}>
               {cleared ? 'VICTORY' : 'GAME OVER'}
             </span>
@@ -352,10 +425,12 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
               <span
                 style={{
                   fontFamily: 'var(--font-display)',
-                  fontSize: 28,
+                  fontSize: 30,
                   color: '#32ff7e',
-                  WebkitTextStroke: '1.5px #111',
-                  transform: 'rotate(-5deg)',
+                  WebkitTextStroke: '2px #111',
+                  transform: 'rotate(5deg)',
+                  marginLeft: -8,
+                  filter: 'drop-shadow(0 3px 0 #111)',
                 }}
               >
                 THE END
@@ -363,11 +438,13 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             )}
           </div>
 
-          {/* Score Header Bar */}
+          {/* Score Header Bar matching Snipaste 22-44-32 */}
           <div
             style={{
+              position: 'relative',
+              zIndex: 2,
               width: '100%',
-              background: 'rgba(13, 18, 36, 0.85)',
+              background: 'linear-gradient(90deg, rgba(16, 26, 62, 0.94) 0%, rgba(36, 128, 150, 0.55) 100%)',
               border: '3px solid #0b0d12',
               borderRadius: 16,
               padding: '12px 20px',
@@ -379,9 +456,9 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Trophy size={24} color="#ffe226" />
               <div>
-                <div style={{ fontSize: 18, fontWeight: 900 }}>本次得分（终局惊吓值）</div>
-                <div style={{ fontSize: 12, color: '#9aa6c4' }}>
-                  最终蓄能：{charge}（飞弹 +{Math.floor(charge / 10)} 段连击） · 历史最高：{bestScore.toLocaleString()}
+                <div style={{ fontSize: 19, fontWeight: 900 }}>本次得分</div>
+                <div style={{ fontSize: 12, color: '#b4c2e0' }}>
+                  最终蓄能：{charge}（飞弹 +{Math.floor(charge / 10)} 段） · 历史最高：{bestScore.toLocaleString()}
                 </div>
               </div>
             </div>
@@ -403,72 +480,95 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
                   NEW RECORD!
                 </span>
               )}
-              <span style={{ fontFamily: 'var(--font-tech)', fontSize: 38, fontWeight: 900, color: '#ffe226' }}>
-                {finalScore.toLocaleString()}
+              <span
+                style={{
+                  fontFamily: 'var(--font-tech)',
+                  fontSize: 38,
+                  fontWeight: 900,
+                  color: '#fff',
+                  textShadow: '0 3px 0 #111',
+                }}
+              >
+                {animatedFinal.toLocaleString()}
               </span>
             </div>
           </div>
 
-          {/* Final 6-Card Lineup Showcase */}
+          {/* Final 6-Card Lineup Showcase with Connected Blue Slot Badges */}
           <div
             style={{
+              position: 'relative',
+              zIndex: 2,
               width: '100%',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-              gap: 10,
+              background: 'rgba(11, 16, 38, 0.72)',
+              border: '2.5px solid #243875',
+              borderRadius: 16,
+              padding: '14px 14px 12px',
             }}
           >
-            {lineup.slice(0, 6).map((card, idx) => (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
-                {card ? (
-                  <GameCard cardId={card.cardId} star={card.star} compact />
-                ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+                gap: 10,
+              }}
+            >
+              {lineup.slice(0, 6).map((card, idx) => (
+                <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+                  {card ? (
+                    <GameCard cardId={card.cardId} star={card.star} compact battleMode />
+                  ) : (
+                    <div
+                      style={{
+                        width: '100%',
+                        minHeight: 132,
+                        borderRadius: 12,
+                        border: '2px dashed #3e4763',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#697494',
+                        fontFamily: 'var(--font-tech)',
+                        fontSize: 12,
+                      }}
+                    >
+                      EMPTY
+                    </div>
+                  )}
                   <div
                     style={{
-                      width: '100%',
-                      minHeight: 136,
-                      borderRadius: 12,
-                      border: '2px dashed #3e4763',
+                      width: 26,
+                      height: 26,
+                      borderRadius: '50%',
+                      background: '#2563eb',
+                      border: '2px solid #0b0d12',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#697494',
                       fontFamily: 'var(--font-tech)',
-                      fontSize: 12,
+                      fontSize: 13,
+                      fontWeight: 900,
                     }}
                   >
-                    EMPTY
+                    {idx + 1}
                   </div>
-                )}
-                <div
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: '50%',
-                    background: '#2563eb',
-                    border: '2px solid #111',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: 'var(--font-tech)',
-                    fontSize: 12,
-                    fontWeight: 900,
-                  }}
-                >
-                  {idx + 1}
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           {/* Actions */}
-          <div style={{ display: 'flex', gap: 14, width: '100%', justifyContent: 'center', marginTop: 4 }}>
-            <button className="zzz-btn" style={{ minWidth: 180 }} onClick={onBackHome}>
+          <div style={{ position: 'relative', zIndex: 2, display: 'flex', gap: 14, width: '100%', justifyContent: 'center', marginTop: 2 }}>
+            <button className="zzz-btn" style={{ minWidth: 170 }} onClick={onBackHome}>
               返回首页
             </button>
-            <button className="zzz-btn zzz-btn-primary" style={{ minWidth: 220 }} onClick={onRestart}>
+            <button
+              className="zzz-btn zzz-btn-primary"
+              style={{ minWidth: 240, background: 'linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%)' }}
+              onClick={onRestart}
+            >
               <RotateCcw size={18} />
-              <span>再来一局「惊吓狂欢」</span>
+              <span>继续 · 再来一局</span>
             </button>
           </div>
         </div>
