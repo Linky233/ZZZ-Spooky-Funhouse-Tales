@@ -264,8 +264,8 @@ export const PrepView: React.FC<PrepViewProps> = ({
   return (
     <div className="prep-main">
       {/* Bench Controls & Folder Tab Row */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="prep-toolbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, overflow: 'hidden' }}>
           <div className="zzz-pill" style={{ fontSize: 13 }}>
             <Flame size={15} color="#ff8c24" fill="#ffe226" />
             <span>本回合目标惊吓值：</span>
@@ -375,7 +375,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
                 }}
               >
                 {card ? (
-                  <div style={{ width: '100%', position: 'relative' }}>
+                  <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'stretch', position: 'relative' }}>
                     {mergedHere && lastMerge && (
                       <div key={lastMerge.key} className="merge-burst-badge">
                         ★ 升至 {lastMerge.star}星!
