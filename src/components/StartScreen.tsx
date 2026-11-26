@@ -86,8 +86,9 @@ export const StartScreen: React.FC<StartScreenProps> = ({ record, onStart, onOpe
             <div
               style={{
                 position: 'absolute',
-                top: -8,
+                top: -10,
                 left: 14,
+                zIndex: 5,
                 background: '#d8ff00',
                 border: '2.5px solid #111',
                 padding: '2px 10px',
@@ -96,6 +97,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ record, onStart, onOpe
                 color: '#d92626',
                 transform: 'rotate(-6deg)',
                 letterSpacing: 1,
+                boxShadow: '0 3px 0 #111',
               }}
             >
               SPOOKY NIGHT!

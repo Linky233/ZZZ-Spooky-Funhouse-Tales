@@ -400,12 +400,12 @@ body,
 
 /* Text-only detail mode (F key) */
 .card-detail-only {
-  padding: 10px 9px;
+  padding: 7px 8px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   height: 100%;
-  min-height: 136px;
+  min-height: 118px;
   background: linear-gradient(180deg, #393d4a 0%, #252832 100%);
 }
 
@@ -694,6 +694,13 @@ body,
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
 }
 
+.scare-bar-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
 .scare-bar-fill {
   height: 100%;
   border-radius: 999px;
@@ -751,12 +758,13 @@ body,
 /* Toast Notification */
 .toast-stack {
   position: fixed;
-  top: 66px;
+  bottom: 78px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 80;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 6px;
   pointer-events: none;
 }

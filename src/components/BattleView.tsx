@@ -63,46 +63,66 @@ export const BattleView: React.FC<BattleViewProps> = ({
   speedRef.current = speed;
   pausedRef.current = paused;
 
-  const waitMs = (ms: number) =>
-    new Promise<void>((resolve) => {
-      if (skippedRef.current) {
-        resolve();
-        return;
-      }
-      let elapsed = 0;
-      const step = 30;
-      const tick = () => {
-        if (skippedRef.current) {
+  useEffect(() => {
+    let cancelled = false;
+    let activeTimerId: number | null = null;
+
+    skippedRef.current = false;
+    reachedRef.current = { m1: false, m2: false, m3: false };
+    setDisplayBoard(initialBoard.slice(0, MAX_BOARD_SLOTS).map((c) => (c ? { ...c } : null)));
+    setActiveSlot(null);
+    setResolvedSlots(new Set());
+    setGlobalBuff(0);
+    setSlotOverrides({});
+    setCurrentScore(0);
+    setProjectiles([]);
+    setFloatingDmgs([]);
+
+    const waitMs = (ms: number) =>
+      new Promise<void>((resolve) => {
+        if (cancelled || skippedRef.current) {
           resolve();
           return;
         }
-        if (!pausedRef.current) {
-          elapsed += step * speedRef.current;
-        }
-        if (elapsed >= ms) {
-          resolve();
-        } else {
-          window.setTimeout(tick, step);
-        }
-      };
-      window.setTimeout(tick, step);
-    });
+        let elapsed = 0;
+        const step = 30;
+        const tick = () => {
+          activeTimerId = null;
+          if (cancelled || skippedRef.current) {
+            resolve();
+            return;
+          }
+          if (!pausedRef.current) {
+            elapsed += step * speedRef.current;
+          }
+          if (elapsed >= ms) {
+            resolve();
+          } else {
+            activeTimerId = window.setTimeout(tick, step);
+          }
+        };
+        activeTimerId = window.setTimeout(tick, step);
+      });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    const checkMilestones = (score: number) => {
+    const checkMilestones = (score: number, silentMulti = false) => {
+      let played = false;
       if (!reachedRef.current.m1 && score >= roundCfg.target) {
         reachedRef.current.m1 = true;
         sound.milestone();
+        played = true;
       }
       if (!reachedRef.current.m2 && score >= roundCfg.bonus1) {
         reachedRef.current.m2 = true;
-        sound.milestone();
+        if (!silentMulti || !played) {
+          sound.milestone();
+          played = true;
+        }
       }
       if (!reachedRef.current.m3 && score >= roundCfg.bonus2) {
         reachedRef.current.m3 = true;
-        sound.milestone();
+        if (!silentMulti || !played) {
+          sound.milestone();
+        }
       }
     };
 
@@ -111,6 +131,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
       if (cancelled) return;
 
       let runningScore = 0;
+      let runningGlobalBuff = 0;
 
       for (const step of result.steps) {
         if (cancelled) return;
@@ -142,6 +163,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
         if (step.type === 'support_buff') {
           setActiveSlot(step.slotIndex);
           setCallout(step.message);
+          runningGlobalBuff = step.totalGlobalBuff;
           setGlobalBuff(step.totalGlobalBuff);
           sound.buff();
           await waitMs(560);
@@ -159,7 +181,7 @@ export const BattleView: React.FC<BattleViewProps> = ({
               ...prev,
               [step.slotIndex]: {
                 ...prev[step.slotIndex],
-                dmg: base.damage! + globalBuff + step.damageAdded,
+                dmg: base.damage! + runningGlobalBuff + step.damageAdded,
               },
             }));
           }
@@ -231,9 +253,19 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
       if (cancelled) return;
 
+      if (skippedRef.current) {
+        setDisplayBoard((prev) => {
+          const next = [...prev];
+          result.resolvedBoard.forEach((c, idx) => {
+            next[idx] = c ? { ...c } : null;
+          });
+          return next;
+        });
+      }
+
       // Final snap to exact result
       setCurrentScore(result.finalScore);
-      checkMilestones(result.finalScore);
+      checkMilestones(result.finalScore, true);
       setActiveSlot(null);
       setVanFiring(false);
       setCallout(
@@ -242,7 +274,13 @@ export const BattleView: React.FC<BattleViewProps> = ({
           : `未能吓退强敌（${result.finalScore.toLocaleString()} / ${roundCfg.target.toLocaleString()}）`,
       );
 
-      await waitMs(skippedRef.current ? 150 : 750);
+      if (skippedRef.current) {
+        await new Promise<void>((r) => {
+          activeTimerId = window.setTimeout(r, 120);
+        });
+      } else {
+        await waitMs(750);
+      }
       if (!cancelled) {
         onComplete();
       }
@@ -251,6 +289,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
     void run();
     return () => {
       cancelled = true;
+      if (activeTimerId !== null) {
+        window.clearTimeout(activeTimerId);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, roundCfg]);
@@ -309,7 +350,9 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
         {/* Center 3-Milestone Progress Bar */}
         <div className="scare-bar-wrap">
-          <div className="scare-bar-fill" style={{ width: `${barPct}%` }} />
+          <div className="scare-bar-track">
+            <div className="scare-bar-fill" style={{ width: `${barPct}%` }} />
+          </div>
 
           {/* Current Score Flame Marker at Left */}
           <div className="scare-milestone" style={{ left: '0%' }}>
@@ -539,47 +582,57 @@ export const BattleView: React.FC<BattleViewProps> = ({
 
           if (!isUnlocked) {
             return (
-              <div
-                key={idx}
-                style={{
-                  borderRadius: 12,
-                  border: '2.5px solid #0d0f15',
-                  background: '#141720',
-                  minHeight: 142,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#5f687d',
-                  gap: 6,
-                  fontFamily: 'var(--font-tech)',
-                  fontWeight: 800,
-                }}
-              >
-                <Lock size={22} />
-                <span style={{ fontSize: 12 }}>LOCKED</span>
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div
+                  style={{
+                    flex: 1,
+                    borderRadius: 12,
+                    border: '2.5px solid #0d0f15',
+                    background: '#141720',
+                    minHeight: 132,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#5f687d',
+                    gap: 6,
+                    fontFamily: 'var(--font-tech)',
+                    fontWeight: 800,
+                  }}
+                >
+                  <Lock size={22} />
+                  <span style={{ fontSize: 12 }}>LOCKED</span>
+                </div>
+                <div style={{ textAlign: 'center', fontFamily: 'var(--font-tech)', fontSize: 12, color: '#50586c', fontWeight: 800 }}>
+                  {idx + 1}
+                </div>
               </div>
             );
           }
 
           if (!card) {
             return (
-              <div
-                key={idx}
-                style={{
-                  borderRadius: 12,
-                  border: '2.5px dashed #32384a',
-                  background: '#161923',
-                  minHeight: 142,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#5c6478',
-                  fontFamily: 'var(--font-tech)',
-                  fontWeight: 800,
-                }}
-              >
-                EMPTY
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div
+                  style={{
+                    flex: 1,
+                    borderRadius: 12,
+                    border: '2.5px dashed #32384a',
+                    background: '#161923',
+                    minHeight: 132,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#5c6478',
+                    fontFamily: 'var(--font-tech)',
+                    fontWeight: 800,
+                  }}
+                >
+                  EMPTY
+                </div>
+                <div style={{ textAlign: 'center', fontFamily: 'var(--font-tech)', fontSize: 12, color: '#8e98ad', fontWeight: 800 }}>
+                  {idx + 1}
+                </div>
               </div>
             );
           }

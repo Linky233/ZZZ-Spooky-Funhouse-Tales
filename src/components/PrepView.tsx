@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpDown,
@@ -31,6 +31,7 @@ interface PrepViewProps {
   hasShop: boolean;
   benchPage: 0 | 1;
   detailMode: boolean;
+  isActive?: boolean;
   onChangeBenchPage: (page: 0 | 1) => void;
   onToggleDetailMode: () => void;
   onSortBench: () => void;
@@ -49,6 +50,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
   hasShop,
   benchPage,
   detailMode,
+  isActive = true,
   onChangeBenchPage,
   onToggleDetailMode,
   onSortBench,
@@ -58,11 +60,62 @@ export const PrepView: React.FC<PrepViewProps> = ({
   onBackToShop,
   onStartBattle,
 }) => {
-  const [dragging, setDragging] = useState<{ loc: CardLoc; card: CardInstance } | null>(null);
-  const [selected, setSelected] = useState<{ loc: CardLoc; card: CardInstance } | null>(null);
+  const [draggingPick, setDraggingPick] = useState<{ loc: CardLoc; uid: string } | null>(null);
+  const [selectedPick, setSelectedPick] = useState<{ loc: CardLoc; uid: string } | null>(null);
   const [hoverTarget, setHoverTarget] = useState<string | null>(null);
+  const pageFlipTimerRef = useRef<number | null>(null);
 
+  const resolvePick = (pick: { loc: CardLoc; uid: string } | null): { loc: CardLoc; card: CardInstance } | null => {
+    if (!pick) return null;
+    const liveCard = pick.loc.zone === 'bench' ? bench[pick.loc.index] : board[pick.loc.index];
+    if (!liveCard || liveCard.uid !== pick.uid) return null;
+    return { loc: pick.loc, card: liveCard };
+  };
+
+  const dragging = resolvePick(draggingPick);
+  const selected = resolvePick(selectedPick);
   const activePick = dragging ?? selected;
+
+  // Clean up stale pick state if underlying slot changed (e.g. T sort, restart, or phase overlay)
+  useEffect(() => {
+    if (selectedPick && !selected) {
+      setSelectedPick(null);
+    }
+    if (draggingPick && !dragging) {
+      setDraggingPick(null);
+      setHoverTarget(null);
+    }
+  }, [dragging, draggingPick, selected, selectedPick]);
+
+  useEffect(() => {
+    if (!isActive) {
+      setSelectedPick(null);
+      setDraggingPick(null);
+      setHoverTarget(null);
+    }
+  }, [isActive]);
+
+  // Allow Escape to cancel active card selection in PrepView
+  useEffect(() => {
+    if (!isActive || !selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSelectedPick(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isActive, selected]);
+
+  useEffect(() => {
+    return () => {
+      if (pageFlipTimerRef.current !== null) {
+        window.clearTimeout(pageFlipTimerRef.current);
+      }
+    };
+  }, []);
+
   const sellPreview = useMemo(
     () => (activePick ? previewSellCard(activePick.card, charge) : null),
     [activePick, charge],
@@ -75,69 +128,102 @@ export const PrepView: React.FC<PrepViewProps> = ({
 
   const isSameLoc = (a: CardLoc | null, b: CardLoc) => a !== null && a.zone === b.zone && a.index === b.index;
 
+  const clearPageFlipTimer = () => {
+    if (pageFlipTimerRef.current !== null) {
+      window.clearTimeout(pageFlipTimerRef.current);
+      pageFlipTimerRef.current = null;
+    }
+  };
+
   const handleDragStart = (loc: CardLoc, card: CardInstance) => (e: React.DragEvent<HTMLDivElement>) => {
-    setDragging({ loc, card });
-    setSelected(null);
+    setDraggingPick({ loc, uid: card.uid });
+    setSelectedPick(null);
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', `${loc.zone}:${loc.index}`);
   };
 
   const handleDragEnd = () => {
-    setDragging(null);
+    clearPageFlipTimer();
+    setDraggingPick(null);
     setHoverTarget(null);
+  };
+
+  const handleDragLeaveKey = (key: string) => (e: React.DragEvent<HTMLElement>) => {
+    const nextTarget = e.relatedTarget as Node | null;
+    if (nextTarget && e.currentTarget.contains(nextTarget)) {
+      return;
+    }
+    setHoverTarget((prev) => (prev === key ? null : prev));
   };
 
   const handleDropOnSlot = (to: CardLoc) => (e: React.DragEvent) => {
     e.preventDefault();
+    clearPageFlipTimer();
     setHoverTarget(null);
     if (dragging) {
       if (!isSameLoc(dragging.loc, to)) {
         onMoveOrMerge(dragging.loc, to);
       }
-      setDragging(null);
+      setDraggingPick(null);
     }
   };
 
   const handleDropSell = (e: React.DragEvent) => {
     e.preventDefault();
+    clearPageFlipTimer();
     setHoverTarget(null);
     if (dragging) {
       onSell(dragging.loc);
-      setDragging(null);
+      setDraggingPick(null);
     }
   };
 
   const handleSlotClick = (loc: CardLoc, card: CardInstance | null) => {
     if (selected) {
       if (isSameLoc(selected.loc, loc)) {
-        setSelected(null);
+        setSelectedPick(null);
         return;
       }
       onMoveOrMerge(selected.loc, loc);
-      setSelected(null);
+      setSelectedPick(null);
       return;
     }
     if (card) {
-      setSelected({ loc, card });
+      setSelectedPick({ loc, uid: card.uid });
+    }
+  };
+
+  const handlePageBtnDragOver = (key: string, targetPage: 0 | 1) => (e: React.DragEvent<HTMLButtonElement>) => {
+    if (!dragging) return;
+    e.preventDefault();
+    if (hoverTarget !== key) {
+      setHoverTarget(key);
+    }
+    if (pageFlipTimerRef.current === null && benchPage !== targetPage) {
+      pageFlipTimerRef.current = window.setTimeout(() => {
+        pageFlipTimerRef.current = null;
+        onChangeBenchPage(targetPage);
+      }, 280);
     }
   };
 
   const renderSellZone = (side: 'left' | 'right') => {
     if (!activePick || !sellPreview) return null;
-    const isHover = hoverTarget === `sell-${side}`;
+    const key = `sell-${side}`;
+    const isHover = hoverTarget === key;
     return (
       <div
         className={`sell-drop-zone ${isHover ? 'hovering' : ''}`}
         onDragOver={(e) => {
           e.preventDefault();
-          setHoverTarget(`sell-${side}`);
+          if (hoverTarget !== key) setHoverTarget(key);
         }}
-        onDragLeave={() => setHoverTarget(null)}
+        onDragLeave={handleDragLeaveKey(key)}
         onDrop={handleDropSell}
         onClick={() => {
           onSell(activePick.loc);
-          setSelected(null);
-          setDragging(null);
+          setSelectedPick(null);
+          setDraggingPick(null);
         }}
       >
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 15 }}>
@@ -186,7 +272,14 @@ export const PrepView: React.FC<PrepViewProps> = ({
             </span>
             <span style={{ opacity: 0.6 }}>· 第 {benchPage + 1}/2 页</span>
           </div>
-          <button className="zzz-pill" style={{ cursor: 'pointer', fontSize: 13 }} onClick={onSortBench}>
+          <button
+            className="zzz-pill"
+            style={{ cursor: 'pointer', fontSize: 13 }}
+            onClick={() => {
+              setSelectedPick(null);
+              onSortBench();
+            }}
+          >
             <span className="keycap">T</span>
             <ArrowUpDown size={14} />
             <span>整理</span>
@@ -212,9 +305,18 @@ export const PrepView: React.FC<PrepViewProps> = ({
       <div className="bench-tray">
         <button
           className="zzz-btn"
-          style={{ padding: '26px 8px', borderRadius: 12 }}
+          style={{
+            padding: '26px 8px',
+            borderRadius: 12,
+            borderColor: hoverTarget === 'page-prev' ? '#d8ff00' : undefined,
+          }}
           onClick={() => onChangeBenchPage(benchPage === 0 ? 1 : 0)}
-          title="切换备战页 (Q)"
+          onDragOver={handlePageBtnDragOver('page-prev', benchPage === 0 ? 1 : 0)}
+          onDragLeave={(e) => {
+            clearPageFlipTimer();
+            handleDragLeaveKey('page-prev')(e);
+          }}
+          title="切换备战页 (Q) · 拖拽悬停可翻页"
         >
           <ChevronLeft size={18} />
         </button>
@@ -233,14 +335,14 @@ export const PrepView: React.FC<PrepViewProps> = ({
                 className={`bench-slot ${hoverTarget === key ? 'drop-hover' : ''}`}
                 onDragOver={(e) => {
                   e.preventDefault();
-                  setHoverTarget(key);
+                  if (hoverTarget !== key) setHoverTarget(key);
                 }}
-                onDragLeave={() => setHoverTarget(null)}
+                onDragLeave={handleDragLeaveKey(key)}
                 onDrop={handleDropOnSlot(loc)}
                 onClick={() => handleSlotClick(loc, card)}
                 onDoubleClick={() => {
                   if (card) {
-                    setSelected(null);
+                    setSelectedPick(null);
                     onQuickDeploy(benchIdx);
                   }
                 }}
@@ -294,9 +396,18 @@ export const PrepView: React.FC<PrepViewProps> = ({
 
         <button
           className="zzz-btn"
-          style={{ padding: '26px 8px', borderRadius: 12 }}
+          style={{
+            padding: '26px 8px',
+            borderRadius: 12,
+            borderColor: hoverTarget === 'page-next' ? '#d8ff00' : undefined,
+          }}
           onClick={() => onChangeBenchPage(benchPage === 0 ? 1 : 0)}
-          title="切换备战页 (E)"
+          onDragOver={handlePageBtnDragOver('page-next', benchPage === 0 ? 1 : 0)}
+          onDragLeave={(e) => {
+            clearPageFlipTimer();
+            handleDragLeaveKey('page-next')(e);
+          }}
+          title="切换备战页 (E) · 拖拽悬停可翻页"
         >
           <ChevronRight size={18} />
         </button>
@@ -323,9 +434,9 @@ export const PrepView: React.FC<PrepViewProps> = ({
                   onDragOver={(e) => {
                     if (!isUnlocked) return;
                     e.preventDefault();
-                    setHoverTarget(key);
+                    if (hoverTarget !== key) setHoverTarget(key);
                   }}
-                  onDragLeave={() => setHoverTarget(null)}
+                  onDragLeave={handleDragLeaveKey(key)}
                   onDrop={isUnlocked ? handleDropOnSlot(loc) : undefined}
                   onClick={() => {
                     if (isUnlocked) handleSlotClick(loc, card);

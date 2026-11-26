@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Coins, Flame, Heart, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import { getCardDef } from '../data/cards';
 import { MAX_HEARTS, MAX_ROUNDS } from '../data/rounds';
@@ -9,14 +9,36 @@ interface RoundResultModalProps {
   roundCfg: RoundConfig;
   hearts: number;
   result: BattleResult;
+  spawnOverflowCount?: number;
+  disabled?: boolean;
   onContinue: () => void;
 }
 
-export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, hearts, result, onContinue }) => {
+export const RoundResultModal: React.FC<RoundResultModalProps> = ({
+  roundCfg,
+  hearts,
+  result,
+  spawnOverflowCount = 0,
+  disabled = false,
+  onContinue,
+}) => {
   const [showDetails, setShowDetails] = useState(false);
 
   const isFinalRound = roundCfg.round === MAX_ROUNDS;
   const scorePct = Math.min(100, Math.round((result.finalScore / Math.max(1, roundCfg.target)) * 100));
+  const storedSpawnCount = Math.max(0, result.spawnedCards.length - spawnOverflowCount);
+
+  useEffect(() => {
+    if (disabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onContinue();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [disabled, onContinue]);
 
   return (
     <div
@@ -30,9 +52,11 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 24,
-        gap: 14,
+        overflowY: 'auto',
+        padding: 20,
+        gap: 12,
       }}
+      onClick={onContinue}
     >
       <div className={result.passed ? 'victory-graffiti' : 'defeat-graffiti'}>
         {result.passed ? 'VICTORY' : 'FAILED'}
@@ -57,7 +81,9 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
 
       {!result.passed && (
         <div style={{ color: '#ff6e8a', fontWeight: 900, fontSize: 14 }}>
-          未达到目标惊吓值，扣除 1 颗红心！（{hearts > 0 ? '将发放基础金币并进入下一回合' : '红心已耗尽'}）
+          {isFinalRound
+            ? '未达到终局首领目标惊吓值，扣除 1 颗红心，挑战结束！'
+            : `未达到目标惊吓值，扣除 1 颗红心！（${hearts > 0 ? '将发放基础金币并进入下一回合' : '红心已耗尽'}）`}
         </div>
       )}
 
@@ -161,8 +187,20 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
                 <Sparkles size={15} color="#7ce8ff" />
                 {result.spawnedCards.map((c) => `${c.star}★${getCardDef(c.cardId).name}`).join('、')}
               </span>
-              <span style={{ background: '#a64dff', color: '#fff', borderRadius: 999, padding: '2px 10px', fontSize: 12 }}>
-                已入库
+              <span
+                style={{
+                  background: spawnOverflowCount > 0 ? '#e64615' : '#a64dff',
+                  color: '#fff',
+                  borderRadius: 999,
+                  padding: '2px 10px',
+                  fontSize: 12,
+                }}
+              >
+                {spawnOverflowCount > 0
+                  ? storedSpawnCount > 0
+                    ? `入库${storedSpawnCount} · 满仓舍弃${spawnOverflowCount}`
+                    : '仓库满未入库'
+                  : '已入库'}
               </span>
             </div>
           )}
@@ -173,7 +211,10 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
       <button
         className="zzz-pill"
         style={{ cursor: 'pointer', fontSize: 12 }}
-        onClick={() => setShowDetails((s) => !s)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowDetails((s) => !s);
+        }}
       >
         <span>查看各槽位伤害贡献</span>
         {showDetails ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -181,6 +222,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
 
       {showDetails && (
         <div
+          onClick={(e) => e.stopPropagation()}
           style={{
             width: 'min(540px, 90vw)',
             background: '#191d28',
@@ -216,7 +258,14 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
         </div>
       )}
 
-      <button className="zzz-btn zzz-btn-confirm" style={{ marginTop: 6, fontSize: 17 }} onClick={onContinue}>
+      <button
+        className="zzz-btn zzz-btn-confirm"
+        style={{ marginTop: 4, fontSize: 17 }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onContinue();
+        }}
+      >
         <span
           style={{
             width: 24,
@@ -233,6 +282,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({ roundCfg, he
         </span>
         <span>{isFinalRound || hearts <= 0 ? '查看终局结算' : '进入下一回合'}</span>
       </button>
+      <div style={{ fontSize: 12, color: '#9aa4ba', fontWeight: 700 }}>点击空白区域或按空格键可直接继续</div>
     </div>
   );
 };

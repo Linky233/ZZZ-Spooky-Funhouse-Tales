@@ -196,7 +196,7 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, className }) => {
               fill="#111"
               fontSize="15"
               fontWeight="900"
-              fontFamily="Chakra Petch, sans-serif"
+              fontFamily="var(--font-tech)"
             >
               10000
             </text>
@@ -425,7 +425,7 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, className }) => {
               strokeWidth="2"
               fontSize="32"
               fontWeight="900"
-              fontFamily="Bangers, sans-serif"
+              fontFamily="var(--font-display)"
             >
               1
             </text>
@@ -486,10 +486,10 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, className }) => {
             fill="#c9a0ff"
             stroke="#111"
             strokeWidth="3"
-            fontSize="44"
+            fontSize="42"
             fontWeight="900"
-            fontFamily="Bangers, sans-serif"
-            letterSpacing="4"
+            fontFamily="var(--font-display)"
+            letterSpacing="3"
           >
             UP
           </text>
@@ -534,10 +534,10 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, className }) => {
             stroke="#ffe226"
             strokeWidth="2.5"
             paintOrder="stroke"
-            fontSize="34"
+            fontSize="30"
             fontWeight="900"
-            fontFamily="Bangers, sans-serif"
-            letterSpacing="2"
+            fontFamily="var(--font-display)"
+            letterSpacing="1.5"
           >
             TOP
           </text>

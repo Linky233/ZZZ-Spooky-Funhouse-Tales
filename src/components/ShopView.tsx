@@ -39,10 +39,35 @@ export const ShopView: React.FC<ShopViewProps> = ({
         counts[c.star] = (counts[c.star] ?? 0) + 1;
       }
     }
-    const oneStarCount = counts[1] ?? 0;
     const def = CARDS[cardId];
-    const canInstantMerge = oneStarCount >= 1 && def.maxStar >= 2;
-    return { counts, total: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0), canInstantMerge };
+    const maxTargetStar = def.stars[1]?.upgradeConsumableMaxTargetStar;
+    let upgradableTargets = 0;
+    if (maxTargetStar !== undefined) {
+      upgradableTargets = allOwnedCards.filter(
+        (c) =>
+          CARDS[c.cardId].stars[1]?.upgradeConsumableMaxTargetStar === undefined &&
+          c.star <= maxTargetStar &&
+          c.star < CARDS[c.cardId].maxStar,
+      ).length;
+    }
+
+    // Calculate highest star reachable if buying this 1★ copy
+    let chainStar: StarLevel | null = null;
+    if ((counts[1] ?? 0) >= 1 && def.maxStar >= 2) {
+      let s: StarLevel = 1;
+      while (s < def.maxStar && (counts[s] ?? 0) >= 1) {
+        s = (s + 1) as StarLevel;
+      }
+      chainStar = s;
+    }
+
+    return {
+      counts,
+      total: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0),
+      chainStar,
+      isConsumable: maxTargetStar !== undefined,
+      upgradableTargets,
+    };
   };
 
   return (
@@ -199,13 +224,30 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 8,
+                  flexWrap: 'wrap',
+                  gap: 6,
                   fontSize: 12,
                   fontWeight: 800,
                   color: '#d4dced',
                 }}
               >
-                {owned.total > 0 ? (
+                {owned.isConsumable ? (
+                  owned.upgradableTargets > 0 ? (
+                    <span
+                      style={{
+                        background: '#32ff7e',
+                        color: '#111',
+                        borderRadius: 999,
+                        padding: '1px 9px',
+                        fontWeight: 900,
+                      }}
+                    >
+                      可升级 {owned.upgradableTargets} 张现有卡牌!
+                    </span>
+                  ) : (
+                    <span style={{ opacity: 0.6 }}>当前无可升级目标</span>
+                  )
+                ) : owned.total > 0 ? (
                   <>
                     <span>已拥有：</span>
                     {([1, 2, 3, 4] as StarLevel[]).map((st) =>
@@ -224,7 +266,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                         </span>
                       ) : null,
                     )}
-                    {owned.canInstantMerge && (
+                    {owned.chainStar && (
                       <span
                         style={{
                           background: '#32ff7e',
@@ -234,7 +276,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                           fontWeight: 900,
                         }}
                       >
-                        可升星!
+                        {owned.chainStar >= 3 ? `可合${owned.chainStar}★!` : '可升星!'}
                       </span>
                     )}
                   </>

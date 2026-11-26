@@ -37,8 +37,8 @@ export const PhoenixAvatar: React.FC<{ className?: string }> = ({ className }) =
     <path d="M30 112 L42 88 L78 88 L90 112 Z" fill="#23262f" stroke="#111" strokeWidth="4.5" />
     <path d="M50 88 L60 104 L70 88 Z" fill="#ff4d2e" stroke="#111" strokeWidth="3" />
     {/* Graffiti tag */}
-    <rect x="68" y="92" width="44" height="18" rx="4" fill="#d4ff00" stroke="#111" strokeWidth="3" transform="rotate(-6 88 100)" />
-    <text x="90" y="105" textAnchor="middle" fill="#111" fontSize="10" fontWeight="900" fontFamily="Chakra Petch, sans-serif" transform="rotate(-6 88 100)">
+    <rect x="66" y="92" width="48" height="18" rx="4" fill="#d4ff00" stroke="#111" strokeWidth="3" transform="rotate(-6 90 100)" />
+    <text x="90" y="105" textAnchor="middle" fill="#111" fontSize="9.5" fontWeight="900" fontFamily="var(--font-tech)" transform="rotate(-6 90 100)">
       PHOENIX
     </text>
   </svg>
@@ -98,7 +98,15 @@ export const TrickVanArt: React.FC<{ firing?: boolean; className?: string }> = (
     </g>
     {/* Windshield */}
     <path d="M180 94 L232 124 L182 128 Z" fill="#232a36" stroke="#111" strokeWidth="4" strokeLinejoin="round" />
-    <text x="195" y="114" fill="#d4ff00" fontSize="8" fontWeight="900" fontFamily="Chakra Petch, sans-serif" transform="rotate(24 195 114)">
+    <text
+      x="183"
+      y="104"
+      fill="#d4ff00"
+      fontSize="5.1"
+      fontWeight="900"
+      fontFamily="var(--font-tech)"
+      transform="rotate(30 183 104)"
+    >
       RANDOM PLAY
     </text>
     {/* Side windows */}
@@ -106,7 +114,19 @@ export const TrickVanArt: React.FC<{ firing?: boolean; className?: string }> = (
     <rect x="116" y="98" width="52" height="32" rx="5" fill="#272e3a" stroke="#111" strokeWidth="4" />
     {/* Graffiti heart & PHOENIX on door */}
     <path d="M68 158 C56 144 68 134 78 144 C88 134 100 144 88 158 L78 168 Z" fill="#ff3b2f" stroke="#111" strokeWidth="3" />
-    <text x="132" y="156" fill="#ff551a" stroke="#111" strokeWidth="1.5" fontSize="15" fontWeight="900" fontFamily="Bangers, sans-serif" letterSpacing="1">
+    <text
+      x="156"
+      y="155"
+      textAnchor="middle"
+      fill="#ff551a"
+      stroke="#111"
+      strokeWidth="2.5"
+      paintOrder="stroke"
+      fontSize="14"
+      fontWeight="900"
+      fontFamily="var(--font-display)"
+      letterSpacing="0.5"
+    >
       PHOENIX
     </text>
     {/* Front hood & bumper */}

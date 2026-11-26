@@ -84,6 +84,7 @@ export const App: React.FC = () => {
   const [minRarityPerRefresh, setMinRarityPerRefresh] = useState<'epic' | 'legendary' | undefined>(undefined);
 
   const [battleResult, setBattleResult] = useState<BattleResult | null>(null);
+  const [spawnOverflowCount, setSpawnOverflowCount] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -98,26 +99,6 @@ export const App: React.FC = () => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 2400);
   }, []);
-
-  const addCardsToBench = useCallback(
-    (incoming: CardInstance[]): number => {
-      let overflow = 0;
-      setBench((prev) => {
-        const next = [...prev];
-        for (const c of incoming) {
-          const emptyIdx = next.findIndex((slot) => slot === null);
-          if (emptyIdx === -1) {
-            overflow++;
-          } else {
-            next[emptyIdx] = c;
-          }
-        }
-        return next;
-      });
-      return overflow;
-    },
-    [],
-  );
 
   const startNewRun = useCallback(() => {
     sound.click();
@@ -135,6 +116,7 @@ export const App: React.FC = () => {
     setFreeRefreshes(0);
     setMinRarityPerRefresh(undefined);
     setBattleResult(null);
+    setSpawnOverflowCount(0);
     setIsNewRecord(false);
     setCurrentEvents([STARTER_BOX_EVENT]);
     setPhase('round_banner');
@@ -180,13 +162,13 @@ export const App: React.FC = () => {
       setShopSlots(
         rollShopSlots({
           round,
-          missileBoostActive: true,
+          missileBoostActive,
           minRarityPerRefresh: chosen.minRarityPerRefresh,
         }),
       );
       setPhase('shop');
     },
-    [pushToast, round],
+    [missileBoostActive, pushToast, round],
   );
 
   const handleBuyFromShop = useCallback(
@@ -389,7 +371,23 @@ export const App: React.FC = () => {
     }
     if (battleResult.spawnedCards.length > 0) {
       const instances = battleResult.spawnedCards.map((c) => createCardInstance(c.cardId, c.star));
-      addCardsToBench(instances);
+      const nextBench = [...bench];
+      let overflow = 0;
+      for (const inst of instances) {
+        const emptyIdx = nextBench.findIndex((s) => s === null);
+        if (emptyIdx === -1) {
+          overflow++;
+        } else {
+          nextBench[emptyIdx] = inst;
+        }
+      }
+      setBench(nextBench);
+      setSpawnOverflowCount(overflow);
+      if (overflow > 0) {
+        pushToast(`备战仓库已满，${overflow} 张衍生卡牌未能入库`);
+      }
+    } else {
+      setSpawnOverflowCount(0);
     }
 
     if (battleResult.passed) {
@@ -400,7 +398,7 @@ export const App: React.FC = () => {
     }
 
     setPhase('round_result');
-  }, [addCardsToBench, battleResult]);
+  }, [battleResult, bench, pushToast]);
 
   const handleContinueAfterRoundResult = useCallback(() => {
     if (!battleResult) return;
@@ -445,15 +443,18 @@ export const App: React.FC = () => {
     setPhase('round_banner');
   }, [battleResult, board, hearts, record, round, roundCfg.baseGold]);
 
-  // Global keyboard shortcuts matching ZZZ controls
+  // Global keyboard shortcuts matching ZZZ controls (capture phase prevents Escape leaking to banners)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Tab') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setShowCodex((v) => !v);
         return;
       }
       if (e.key === 'Escape' && showCodex) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setShowCodex(false);
         return;
       }
@@ -481,8 +482,8 @@ export const App: React.FC = () => {
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [handleSortBench, hasShopThisRound, phase, showCodex]);
 
   const toggleMute = () => {
@@ -540,12 +541,20 @@ export const App: React.FC = () => {
           />
 
           {phase === 'event' && (
-            <EventModal round={round} events={currentEvents} onConfirm={handleConfirmEvent} />
+            <EventModal
+              round={round}
+              events={currentEvents}
+              board={board}
+              bench={bench}
+              disabled={showCodex}
+              onConfirm={handleConfirmEvent}
+            />
           )}
 
           {phase === 'starter_grant' && (
             <StarterGrantModal
               cards={starterGrant}
+              disabled={showCodex}
               onConfirm={() => {
                 sound.click();
                 setPhase('prep');
@@ -580,6 +589,7 @@ export const App: React.FC = () => {
               hasShop={hasShopThisRound}
               benchPage={benchPage}
               detailMode={detailMode}
+              isActive={phase === 'prep' && !showCodex}
               onChangeBenchPage={setBenchPage}
               onToggleDetailMode={() => {
                 sound.click();
@@ -615,6 +625,7 @@ export const App: React.FC = () => {
           mode="prep"
           round={round}
           target={roundCfg.target}
+          disabled={showCodex}
           onDismiss={handleDismissPrepBanner}
         />
       )}
@@ -624,6 +635,7 @@ export const App: React.FC = () => {
           mode="battle"
           round={round}
           target={roundCfg.target}
+          disabled={showCodex}
           onDismiss={() => {
             sound.click();
             setPhase('battle');
@@ -636,6 +648,8 @@ export const App: React.FC = () => {
           roundCfg={roundCfg}
           hearts={hearts}
           result={battleResult}
+          spawnOverflowCount={spawnOverflowCount}
+          disabled={showCodex}
           onContinue={handleContinueAfterRoundResult}
         />
       )}

@@ -29,9 +29,9 @@ export const StarGlyph: React.FC<{ star: StarLevel; size?: number }> = ({ star, 
 };
 
 export function renderHighlightedEffect(text: string): React.ReactNode {
-  const tokens = text.split(/(开幕：|谢幕：|动能积蓄|蓄能|积蓄)/g);
+  const tokens = text.split(/(开幕|谢幕|动能积蓄|蓄能|积蓄)/g);
   return tokens.map((part, idx) => {
-    if (part === '开幕：' || part === '谢幕：' || part === '动能积蓄' || part === '蓄能' || part === '积蓄') {
+    if (part === '开幕' || part === '谢幕' || part === '动能积蓄' || part === '蓄能' || part === '积蓄') {
       return (
         <span key={idx} className="kw-highlight">
           {part}
@@ -113,17 +113,33 @@ export const GameCard: React.FC<GameCardProps> = ({
         onDragEnd={onDragEnd}
       >
         <div className="card-detail-only">
-          <div className="card-detail-header">
-            {def.name} ({star}★)
+          <div
+            className="card-detail-header"
+            style={{
+              background: `linear-gradient(155deg, ${rarity.bgFrom} 0%, ${rarity.bgTo} 100%)`,
+              color: '#fff',
+              textShadow: '0 1px 2px #000',
+            }}
+          >
+            <span>{def.name}</span>
+            <span style={{ marginLeft: 4, color: '#ffe226' }}>{star}★</span>
           </div>
-          <div style={{ fontSize: 12, lineHeight: 1.45, color: '#f3f6fc' }}>
+          <div style={{ fontSize: 11.5, lineHeight: 1.4, color: '#f3f6fc' }}>
             {renderHighlightedEffect(stats.effectText)}
           </div>
-          {damageVal !== undefined && hitsVal !== undefined && (
-            <div style={{ marginTop: 'auto', fontFamily: 'var(--font-tech)', fontSize: 13, color: '#ffe226', fontWeight: 800 }}>
-              面板：{damageVal} × {hitsVal}
-            </div>
-          )}
+          <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+            <span
+              className="card-tag-pill"
+              style={{ background: faction.bg, color: faction.text, padding: '0 6px', fontSize: 10 }}
+            >
+              {faction.label}·{category.label}
+            </span>
+            {damageVal !== undefined && hitsVal !== undefined && (
+              <span style={{ fontFamily: 'var(--font-tech)', fontSize: 12.5, color: '#ffe226', fontWeight: 800 }}>
+                {damageVal}×{hitsVal}
+              </span>
+            )}
+          </div>
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, Coins, Heart, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react';
 import { MAX_HEARTS, MAX_ROUNDS } from '../data/rounds';
 
@@ -25,6 +25,14 @@ export const TopHud: React.FC<TopHudProps> = ({
   onOpenCodex,
   onRestart,
 }) => {
+  const [confirmRestart, setConfirmRestart] = useState(false);
+
+  useEffect(() => {
+    if (!confirmRestart) return;
+    const id = window.setTimeout(() => setConfirmRestart(false), 2800);
+    return () => window.clearTimeout(id);
+  }, [confirmRestart]);
+
   const padded = String(Math.max(0, gold)).padStart(8, '0');
   const leadingZeros = padded.slice(0, padded.length - String(Math.max(0, gold)).length);
   const activeDigits = String(Math.max(0, gold));
@@ -33,9 +41,25 @@ export const TopHud: React.FC<TopHudProps> = ({
   return (
     <header className="top-hud">
       <div className="hud-group">
-        <button className="zzz-pill" style={{ cursor: 'pointer' }} onClick={onRestart} title="重新开始本局挑战">
-          <RotateCcw size={15} />
-          <span>重开</span>
+        <button
+          className="zzz-pill"
+          style={{
+            cursor: 'pointer',
+            borderColor: confirmRestart ? '#ff621f' : undefined,
+            color: confirmRestart ? '#ffae33' : undefined,
+          }}
+          onClick={() => {
+            if (confirmRestart) {
+              setConfirmRestart(false);
+              onRestart();
+            } else {
+              setConfirmRestart(true);
+            }
+          }}
+          title="重新开始本局挑战"
+        >
+          <RotateCcw size={15} color={confirmRestart ? '#ff621f' : undefined} />
+          <span>{confirmRestart ? '确认重开?' : '重开'}</span>
         </button>
 
         <div className="zzz-pill">

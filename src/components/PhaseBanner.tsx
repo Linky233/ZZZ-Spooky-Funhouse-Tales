@@ -6,11 +6,13 @@ interface PhaseBannerProps {
   mode: 'prep' | 'battle';
   round: number;
   target: number;
+  disabled?: boolean;
   onDismiss: () => void;
 }
 
-export const PhaseBanner: React.FC<PhaseBannerProps> = ({ mode, round, target, onDismiss }) => {
+export const PhaseBanner: React.FC<PhaseBannerProps> = ({ mode, round, target, disabled = false, onDismiss }) => {
   useEffect(() => {
+    if (disabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
         e.preventDefault();
@@ -19,7 +21,7 @@ export const PhaseBanner: React.FC<PhaseBannerProps> = ({ mode, round, target, o
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onDismiss]);
+  }, [disabled, onDismiss]);
 
   return (
     <div className="banner-overlay" onClick={onDismiss}>
