@@ -94,13 +94,15 @@ export const EventModal: React.FC<EventModalProps> = ({
         >
           <Layers size={15} color="#d8ff00" />
           <span>卡牌 ({totalOwned})</span>
-          <span style={{ color: '#9aa4ba', fontSize: 12 }}>· 仓库 {benchCards.length}/{MAX_BENCH_SLOTS}</span>
+          <span style={{ color: '#9aa4ba', fontSize: 12 }}>
+            · 仓库 {benchCards.length}/{MAX_BENCH_SLOTS}
+          </span>
         </button>
       )}
 
       <div style={{ textAlign: 'center' }}>
         <div style={{ fontSize: 12.5, fontWeight: 900, color: '#d8ff00', letterSpacing: 2, marginBottom: 4 }}>
-          ROUND {round} / 9 · EVENT
+          ROUND {round} / 9 · {round === 1 ? 'STARTER GIFT BOX' : 'EVENT'}
         </div>
         <h2 style={{ margin: 0, fontSize: 25, fontWeight: 900 }}>请选择一个事件</h2>
       </div>
@@ -138,7 +140,6 @@ export const EventModal: React.FC<EventModalProps> = ({
               }}
               onDoubleClick={() => onConfirm(ev)}
             >
-              {/* Bolted Metal Header Pill (mirrors Snipaste 22-28-23) */}
               <div
                 style={{
                   background: 'linear-gradient(180deg, #272c3a 0%, #151821 100%)',
@@ -160,7 +161,6 @@ export const EventModal: React.FC<EventModalProps> = ({
                 <span className="plate-bolt" />
               </div>
 
-              {/* Inner CRT Slate */}
               <div
                 style={{
                   flex: 1,
@@ -231,7 +231,6 @@ export const EventModal: React.FC<EventModalProps> = ({
                 )}
               </div>
 
-              {/* Bottom Micro Industrial Tag */}
               <div
                 aria-hidden="true"
                 style={{
@@ -278,7 +277,6 @@ export const EventModal: React.FC<EventModalProps> = ({
         <span>确认</span>
       </button>
 
-      {/* Owned Deck Quick-Inspect Modal */}
       {showDeck && (
         <div
           style={{
@@ -383,12 +381,18 @@ export const EventModal: React.FC<EventModalProps> = ({
 };
 
 interface StarterGrantModalProps {
+  boxName?: string;
   cards: CardInstance[];
   disabled?: boolean;
   onConfirm: () => void;
 }
 
-export const StarterGrantModal: React.FC<StarterGrantModalProps> = ({ cards, disabled = false, onConfirm }) => {
+export const StarterGrantModal: React.FC<StarterGrantModalProps> = ({
+  boxName = '初始礼盒',
+  cards,
+  disabled = false,
+  onConfirm,
+}) => {
   useEffect(() => {
     sound.giftOpen();
   }, []);
@@ -419,18 +423,14 @@ export const StarterGrantModal: React.FC<StarterGrantModalProps> = ({ cards, dis
     >
       <div style={{ textAlign: 'center' }}>
         <div style={{ fontSize: 13, fontWeight: 900, color: '#3dd46a', letterSpacing: 2, marginBottom: 4 }}>
-          ★ 飞弹礼盒已开启 ★
+          ★ {boxName}已开启 ★
         </div>
-        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900 }}>获得初始卡牌</h2>
+        <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900 }}>获得卡牌</h2>
       </div>
 
       <div style={{ display: 'flex', gap: 22, justifyContent: 'center', flexWrap: 'wrap' }}>
         {cards.map((card, idx) => (
-          <div
-            key={card.uid}
-            className="shop-card-deal"
-            style={{ width: 222, animationDelay: `${idx * 0.08}s` }}
-          >
+          <div key={card.uid} className="shop-card-deal" style={{ width: 222, animationDelay: `${idx * 0.08}s` }}>
             <GameCard cardId={card.cardId} star={card.star} />
           </div>
         ))}
@@ -456,7 +456,7 @@ export const StarterGrantModal: React.FC<StarterGrantModalProps> = ({ cards, dis
         >
           <Check size={16} strokeWidth={3.5} />
         </span>
-        <span>确认并进入备战</span>
+        <span>确认</span>
       </button>
     </div>
   );

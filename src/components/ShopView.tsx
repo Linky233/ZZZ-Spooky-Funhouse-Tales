@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, Coins, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, Coins, CopyPlus, RefreshCw, Sparkles } from 'lucide-react';
 import { CARDS, RARITY_META } from '../data/cards';
 import { sound } from '../engine/sound';
 import type { CardId, CardInstance, ShopSlot, StarLevel } from '../types/game';
@@ -9,6 +9,7 @@ interface ShopViewProps {
   slots: ShopSlot[];
   gold: number;
   freeRefreshes: number;
+  duplicatePurchasesLeft?: number;
   minRarityPerRefresh?: 'epic' | 'legendary';
   benchCount: number;
   maxBench: number;
@@ -22,6 +23,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   slots,
   gold,
   freeRefreshes,
+  duplicatePurchasesLeft = 0,
   minRarityPerRefresh,
   benchCount,
   maxBench,
@@ -32,7 +34,6 @@ export const ShopView: React.FC<ShopViewProps> = ({
 }) => {
   const [dealGeneration, setDealGeneration] = useState(0);
 
-  // Trigger deal-in animation whenever fresh unsold cards roll in
   const slotSig = slots.map((s) => `${s.slotIndex}:${s.cardId ?? 'none'}`).join('|');
   useEffect(() => {
     setDealGeneration((g) => g + 1);
@@ -52,12 +53,14 @@ export const ShopView: React.FC<ShopViewProps> = ({
     const maxTargetStar = def.stars[1]?.upgradeConsumableMaxTargetStar;
     let upgradableTargets = 0;
     if (maxTargetStar !== undefined) {
-      upgradableTargets = allOwnedCards.filter(
-        (c) =>
-          CARDS[c.cardId].stars[1]?.upgradeConsumableMaxTargetStar === undefined &&
+      upgradableTargets = allOwnedCards.filter((c) => {
+        const cDef = CARDS[c.cardId];
+        return (
+          cDef.stars[1]?.upgradeConsumableMaxTargetStar === undefined &&
           c.star <= maxTargetStar &&
-          c.star < CARDS[c.cardId].maxStar,
-      ).length;
+          (c.star < cDef.maxStar || Boolean(cDef.evolveTo && c.star === 1))
+        );
+      }).length;
     }
 
     let chainStar: StarLevel | null = null;
@@ -69,10 +72,13 @@ export const ShopView: React.FC<ShopViewProps> = ({
       chainStar = s;
     }
 
+    const canEvolve = Boolean(def.evolveTo && (counts[1] ?? 0) >= 1);
+
     return {
       counts,
       total: Object.values(counts).reduce((a, b) => a + (b ?? 0), 0),
       chainStar,
+      canEvolve,
       isConsumable: maxTargetStar !== undefined,
       upgradableTargets,
     };
@@ -91,14 +97,30 @@ export const ShopView: React.FC<ShopViewProps> = ({
       }}
     >
       {/* Top Shop Utility Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div className="zzz-pill" style={{ background: '#212636', fontSize: 13 }}>
             <span>备战仓库：</span>
             <strong style={{ color: benchFull ? '#ff4d5a' : '#d8ff00', fontFamily: 'var(--font-tech)' }}>
               {benchCount} / {maxBench}
             </strong>
           </div>
+
+          {duplicatePurchasesLeft > 0 && (
+            <div
+              className="zzz-pill"
+              style={{
+                background: '#193d2b',
+                borderColor: '#32ff7e',
+                color: '#d9ffe8',
+                fontSize: 13,
+              }}
+            >
+              <CopyPlus size={15} color="#32ff7e" />
+              <span>三购复制生效中（剩余 {duplicatePurchasesLeft} 次买一得二！）</span>
+            </div>
+          )}
+
           {minRarityPerRefresh && (
             <div
               className="zzz-pill"
@@ -128,7 +150,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
         >
           <RefreshCw size={16} />
           {freeRefreshes > 0 ? (
-            <span>免费刷新 ×{freeRefreshes}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              免费刷新 ×{freeRefreshes} <strong>(0)</strong>
+            </span>
           ) : (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               刷新 <strong>1</strong>
@@ -138,7 +162,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
         </button>
       </div>
 
-      {/* 3 ZZZ Vending Pod Card Frames (mirrors Snipaste 22-29-04) */}
+      {/* 3 ZZZ Vending Pod Card Frames */}
       <div
         style={{
           flex: 1,
@@ -249,7 +273,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 }}
               />
 
-              {/* Owned counter & chain-merge hint */}
+              {/* Owned counter & chain-merge / evolution hint */}
               <div
                 style={{
                   minHeight: 30,
@@ -298,7 +322,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                         </span>
                       ) : null,
                     )}
-                    {owned.chainStar && (
+                    {(owned.chainStar || owned.canEvolve) && (
                       <span
                         style={{
                           background: '#32ff7e',
@@ -308,7 +332,11 @@ export const ShopView: React.FC<ShopViewProps> = ({
                           fontWeight: 900,
                         }}
                       >
-                        {owned.chainStar >= 3 ? `可合${owned.chainStar}★!` : '可升星!'}
+                        {owned.canEvolve
+                          ? '可进化!'
+                          : owned.chainStar && owned.chainStar >= 3
+                            ? `可合${owned.chainStar}★!`
+                            : '可升星!'}
                       </span>
                     )}
                   </>
@@ -319,7 +347,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 )}
               </div>
 
-              {/* Price + Confirm Capsule matching ZZZ Shop Pod */}
+              {/* Price + Confirm Capsule */}
               <div
                 style={{
                   display: 'flex',
@@ -344,6 +372,9 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 >
                   <Coins size={18} color="#ffe226" />
                   <span>× {slot.price}</span>
+                  {duplicatePurchasesLeft > 0 && (
+                    <span style={{ fontSize: 11, color: '#32ff7e', fontWeight: 900 }}>×2张!</span>
+                  )}
                 </span>
 
                 <button
@@ -356,13 +387,6 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   disabled={disabled}
                   onMouseEnter={() => sound.hover()}
                   onClick={() => onBuy(slot.slotIndex)}
-                  title={
-                    benchFull
-                      ? '备战区已满(12/12)，请先去备战区合成或出售卡牌'
-                      : !canAfford
-                        ? '金币不足'
-                        : '购买该卡牌'
-                  }
                 >
                   {benchFull ? '仓库已满' : !canAfford ? '金币不足' : '确认'}
                 </button>

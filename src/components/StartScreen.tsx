@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { BookOpen, Music, Play, RefreshCw, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
-import { CARDS } from '../data/cards';
+import { BookOpen, Check, Music, Play, RefreshCw, Sparkles, Trophy, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { CARDS, FACTION_META } from '../data/cards';
+import { CHARACTER_ORDER, CHARACTERS } from '../data/characters';
 import { sound } from '../engine/sound';
-import type { RunRecord } from '../types/game';
+import type { AllCharacterRecords, CharacterId } from '../types/game';
 import { CardArt } from './CardArt';
-import { CharacterMiniBadge, PhoenixAvatar, SpookyPumpkinTotem, TrickVanArt } from './SceneArt';
+import { CharacterAvatar, CharacterMiniBadge, SpookyPumpkinTotem, TrickVanArt } from './SceneArt';
 
 interface StartScreenProps {
-  record: RunRecord | null;
+  records: AllCharacterRecords;
+  selectedCharacter: CharacterId;
   muted?: boolean;
   bgmEnabled?: boolean;
+  onSelectCharacter: (characterId: CharacterId) => void;
   onToggleMute?: () => void;
   onToggleBgm?: () => void;
   onStart: () => void;
@@ -17,15 +20,29 @@ interface StartScreenProps {
 }
 
 export const StartScreen: React.FC<StartScreenProps> = ({
-  record,
+  records,
+  selectedCharacter,
   muted = false,
   bgmEnabled = true,
+  onSelectCharacter,
   onToggleMute,
   onToggleBgm,
   onStart,
   onOpenCodex,
 }) => {
   const [polaroidScene, setPolaroidScene] = useState<'totem' | 'van'>('totem');
+  const [showCharSelectModal, setShowCharSelectModal] = useState(false);
+  const [draftChar, setDraftChar] = useState<CharacterId>(selectedCharacter);
+
+  const activeChar = CHARACTERS[selectedCharacter];
+  const activeRecord = records[selectedCharacter];
+  const totalClears = CHARACTER_ORDER.reduce((sum, id) => sum + (records[id]?.clears ?? 0), 0);
+
+  const openCharModal = () => {
+    sound.click();
+    setDraftChar(selectedCharacter);
+    setShowCharSelectModal(true);
+  };
 
   return (
     <div
@@ -56,14 +73,14 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           onClick={onOpenCodex}
         >
           <BookOpen size={15} color="#d8ff00" />
-          <span>推荐流派与图鉴</span>
+          <span>推荐流派与 61 卡全图鉴</span>
           <span className="keycap">Tab</span>
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="zzz-pill" style={{ fontFamily: 'var(--font-tech)', fontSize: 13 }}>
             <Sparkles size={14} color="#ffcb2b" />
-            <span>ZZZ · SPOOKY FUNHOUSE TALES</span>
+            <span>ZZZ · SPOOKY FUNHOUSE TALES · 全六流派完整版</span>
           </div>
           {onToggleBgm && (
             <button
@@ -88,9 +105,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         </div>
       </div>
 
-      {/* Main ZZZ Hollow Console Frame (mirrors Snipaste 22-26-30) */}
+      {/* Main ZZZ Hollow Console Frame */}
       <div className="start-console-outer modal-pop-in">
-        {/* Decorative right-edge street sticker strip */}
         <div className="console-edge-stickers" aria-hidden="true">
           <span>★</span>
           <span>CAT</span>
@@ -107,16 +123,13 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             }}
             title="点击切换诡屋拍立得照片"
           >
-            {/* Masking Tape Sticker */}
-            <div className="polaroid-tape">
-              {polaroidScene === 'totem' ? 'ZOMBIE!' : 'SPOOKY VAN'}
-            </div>
+            <div className="polaroid-tape">{polaroidScene === 'totem' ? 'ZOMBIE' : activeChar.codeName}</div>
 
             <div className="polaroid-photo-window">
               {polaroidScene === 'totem' ? (
                 <SpookyPumpkinTotem className="polaroid-svg" />
               ) : (
-                <TrickVanArt className="polaroid-svg" />
+                <TrickVanArt characterId={selectedCharacter} className="polaroid-svg" />
               )}
 
               <button
@@ -129,7 +142,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 }}
               >
                 <RefreshCw size={11} />
-                <span>切换照片</span>
+                <span>切换预览</span>
               </button>
 
               <div className="polaroid-notmine-stamp">NOT MINE</div>
@@ -139,7 +152,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               <div>
                 <div style={{ fontWeight: 900, fontSize: 18, color: '#141720' }}>怪奇诡屋惊魂记</div>
                 <div style={{ fontFamily: 'var(--font-tech)', fontSize: 11, color: '#565f73', fontWeight: 900, letterSpacing: 1 }}>
-                  ▮▯▮▮ 100·F25L · VR EVENT
+                  ▮▯▮▮ 100·F25L · 3 AGENTS · 6 BUILDS
                 </div>
               </div>
               <div
@@ -153,7 +166,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   borderRadius: 6,
                 }}
               >
-                WEB VER
+                FULL VER
               </div>
             </div>
           </div>
@@ -172,9 +185,26 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 padding: '8px 14px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 26, fontWeight: 900, letterSpacing: 1, color: '#141720' }}>惊吓狂欢</span>
-                <span style={{ fontSize: 12, color: '#5c6578', fontWeight: 800 }}>挑战模式 · 菲欧妮「飞弹流」</span>
+                <div style={{ display: 'flex', gap: 5 }}>
+                  {activeChar.factions.map((f) => (
+                    <span
+                      key={f}
+                      style={{
+                        background: FACTION_META[f].bg,
+                        color: FACTION_META[f].text,
+                        border: '2px solid #111',
+                        borderRadius: 999,
+                        padding: '1px 9px',
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                      }}
+                    >
+                      {FACTION_META[f].label}流
+                    </span>
+                  ))}
+                </div>
               </div>
               <div
                 style={{
@@ -201,7 +231,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               </div>
             </div>
 
-            {/* Stage Trait CRT Box */}
+            {/* Verbatim Stage Trait CRT Box */}
             <div
               style={{
                 background: 'linear-gradient(180deg, #161922 0%, #0e1017 100%)',
@@ -217,13 +247,13 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 <span className="console-info-stamp">INFO</span>
               </div>
               <div style={{ fontSize: 14.5, lineHeight: 1.62, fontWeight: 700 }}>
-                在「<span style={{ color: '#ffe226' }}>惊吓狂欢</span>」中，商店高阶卡牌出现的概率更高！
+                在「<span style={{ color: '#ffe226' }}>惊吓狂欢</span>」中，商店出现的概率将会更高！
                 <br />
-                同时，<span style={{ color: '#7ce8ff' }}>3星「动能积蓄」可以继续合成变为特殊的 4星卡牌</span>（出售蓄能 +24）！
+                同时，<span style={{ color: '#7ce8ff' }}>3星卡牌可以继续合成变为特殊的4星卡牌！</span>
               </div>
             </div>
 
-            {/* Bottom Split: 3-Row Leaderboard + Phoenix Character TV Monitor */}
+            {/* Bottom Split: 3-Row Leaderboard + Character Select TV Monitor */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 228px', gap: 12, flex: 1 }}>
               {/* Highest Scare Score Panel */}
               <div
@@ -240,50 +270,55 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#9aa4ba' }}>最高惊吓值记录</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: '#9aa4ba' }}>最高惊吓值</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {record && record.clears > 0 && (
-                      <span style={{ fontSize: 11, color: '#d8ff00', fontWeight: 800 }}>
-                        已通关 {record.clears} 次
-                      </span>
+                    {totalClears > 0 && (
+                      <span style={{ fontSize: 11, color: '#d8ff00', fontWeight: 800 }}>累计通关 {totalClears} 次</span>
                     )}
                     <Trophy size={15} color="#ffcb2b" />
                   </div>
                 </div>
 
-                {/* 3 Agent Slots mirroring ZZZ console (01 YUZUHA / 02 BELLE / 03 PHOENIX) */}
+                {/* Interactive 3 Agent Rows (01 YUZUHA / 02 BELLE / 03 PHOENIX) */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div className="agent-score-row locked-row" title="当前版本实装菲欧妮飞弹流">
-                    <span className="agent-slot-idx">01</span>
-                    <CharacterMiniBadge who="yuzuha" size={32} />
-                    <div className="agent-score-screen muted">---</div>
-                    <span className="agent-code">YUZUHA</span>
-                  </div>
-
-                  <div className="agent-score-row locked-row" title="当前版本实装菲欧妮飞弹流">
-                    <span className="agent-slot-idx">02</span>
-                    <CharacterMiniBadge who="belle" size={32} />
-                    <div className="agent-score-screen muted">---</div>
-                    <span className="agent-code">BELLE</span>
-                  </div>
-
-                  <div className="agent-score-row active-row">
-                    <span className="agent-slot-idx" style={{ color: '#d8ff00' }}>03</span>
-                    <CharacterMiniBadge who="phoenix" size={34} />
-                    <div className="agent-score-screen">
-                      {record ? record.bestScore.toLocaleString() : 'READY'}
-                    </div>
-                    <span className="agent-code" style={{ color: '#ffe226' }}>PHOENIX</span>
-                  </div>
+                  {CHARACTER_ORDER.map((cid) => {
+                    const c = CHARACTERS[cid];
+                    const rec = records[cid];
+                    const isSelected = cid === selectedCharacter;
+                    return (
+                      <div
+                        key={cid}
+                        className={`agent-score-row ${isSelected ? 'active-row' : ''}`}
+                        style={{ cursor: 'pointer' }}
+                        onMouseEnter={() => sound.hover()}
+                        onClick={() => {
+                          sound.click();
+                          onSelectCharacter(cid);
+                        }}
+                        title={`点击切换出战角色：${c.fullName}（${c.factions.map((f) => FACTION_META[f].label).join('/')}）`}
+                      >
+                        <span className="agent-slot-idx" style={{ color: isSelected ? '#d8ff00' : undefined }}>
+                          {c.slotCode}
+                        </span>
+                        <CharacterMiniBadge who={cid} size={32} />
+                        <div className={`agent-score-screen ${rec ? '' : 'muted'}`}>
+                          {rec ? rec.bestScore.toLocaleString() : '---'}
+                        </div>
+                        <span className="agent-code" style={{ color: isSelected ? c.themeColor : undefined }}>
+                          {c.codeName}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
 
-                {record && record.bestLineup.length > 0 ? (
+                {activeRecord && activeRecord.bestLineup.length > 0 ? (
                   <div style={{ display: 'flex', gap: 5, alignItems: 'center', paddingTop: 2 }}>
-                    <span style={{ fontSize: 11, color: '#8f99ad', fontWeight: 800 }}>最佳阵容:</span>
-                    {record.bestLineup.map((item, idx) => (
+                    <span style={{ fontSize: 11, color: '#8f99ad', fontWeight: 800 }}>{activeChar.name}最佳:</span>
+                    {activeRecord.bestLineup.map((item, idx) => (
                       <div
                         key={idx}
-                        title={`${CARDS[item.cardId].name} ${item.star}★`}
+                        title={`${CARDS[item.cardId]?.name ?? item.cardId} ${item.star}★`}
                         style={{
                           width: 30,
                           height: 30,
@@ -298,13 +333,11 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 11.5, color: '#8d97ac', lineHeight: 1.35 }}>
-                    运营核心：首尾造「动能积蓄」合高星出售叠蓄能，配合「追击指令」打出满屏飞弹连击！
-                  </div>
+                  <div style={{ fontSize: 11.5, color: '#aeb7c9', lineHeight: 1.38 }}>{activeChar.description}</div>
                 )}
               </div>
 
-              {/* Character Select Monitor (菲欧妮) */}
+              {/* Character Select Monitor */}
               <div
                 style={{
                   background: '#262b38',
@@ -315,11 +348,17 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   gap: 6,
+                  cursor: 'pointer',
                 }}
+                onMouseEnter={() => sound.hover()}
+                onClick={openCharModal}
+                title="点击打开「选择角色」界面"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#aeb7c9' }}>出战角色</span>
-                  <span className="console-info-stamp">SELECT</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#aeb7c9' }}>出战角色 · {activeChar.name}</span>
+                  <span className="console-info-stamp" style={{ borderColor: '#d8ff00', color: '#d8ff00' }}>
+                    SELECT
+                  </span>
                 </div>
 
                 <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flex: 1 }}>
@@ -330,7 +369,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   </div>
                   <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <div style={{ width: 138, height: 138 }}>
-                      <PhoenixAvatar />
+                      <CharacterAvatar characterId={selectedCharacter} />
                     </div>
                   </div>
                 </div>
@@ -338,16 +377,21 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 <div
                   style={{
                     background: '#13161f',
-                    color: '#ffe226',
+                    color: '#d8ff00',
                     border: '2px solid #0b0d12',
                     borderRadius: 8,
                     padding: '4px 8px',
                     fontSize: 11.5,
                     fontWeight: 800,
                     textAlign: 'center',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
                   }}
                 >
-                  每 10 点蓄能：飞弹攻击连击 +1
+                  <Users size={13} />
+                  <span>点击切换角色（{activeChar.factions.map((f) => FACTION_META[f].label).join(' / ')}）</span>
                 </div>
               </div>
             </div>
@@ -364,9 +408,208 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           onClick={onStart}
         >
           <Play size={20} fill="#fff" />
-          <span>下一步 · 开始「惊吓狂欢」</span>
+          <span>下一步 · 以「{activeChar.name}」开始挑战</span>
         </button>
       </div>
+
+      {/* Authentic 3-Polaroid Character Selection Modal (`选择角色`) */}
+      {showCharSelectModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 75,
+            background: 'rgba(8, 10, 16, 0.86)',
+            backdropFilter: 'blur(7px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            gap: 22,
+          }}
+          onClick={() => setShowCharSelectModal(false)}
+        >
+          <div
+            style={{
+              width: 'min(980px, 95vw)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 900, color: '#d8ff00', letterSpacing: 2 }}>
+                SELECT AGENT · 3 CHARACTERS
+              </div>
+              <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900 }}>选择角色</h2>
+            </div>
+            <button
+              className="zzz-btn"
+              style={{ padding: '7px 12px', background: '#e03526' }}
+              onClick={() => {
+                sound.click();
+                setShowCharSelectModal(false);
+              }}
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 296px))',
+              gap: 22,
+              justifyContent: 'center',
+              width: 'min(980px, 95vw)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {CHARACTER_ORDER.map((cid) => {
+              const ch = CHARACTERS[cid];
+              const isPicked = draftChar === cid;
+              return (
+                <div
+                  key={cid}
+                  className="modal-pop-in"
+                  style={{
+                    background: ch.cardBg,
+                    color: '#141720',
+                    borderRadius: 20,
+                    border: isPicked ? '4px solid #d8ff00' : '4px solid #0b0d12',
+                    boxShadow: isPicked
+                      ? '0 0 32px rgba(216,255,0,0.5), 0 14px 32px rgba(0,0,0,0.65)'
+                      : '0 10px 26px rgba(0,0,0,0.5)',
+                    padding: '16px 14px 12px',
+                    position: 'relative',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    transform: isPicked ? 'translateY(-6px) scale(1.02)' : 'none',
+                    transition: 'all 0.16s ease',
+                  }}
+                  onMouseEnter={() => sound.hover()}
+                  onClick={() => {
+                    sound.click();
+                    setDraftChar(cid);
+                  }}
+                  onDoubleClick={() => {
+                    onSelectCharacter(cid);
+                    setShowCharSelectModal(false);
+                  }}
+                >
+                  <div className="polaroid-tape" style={{ top: -12, left: 16 }}>
+                    {ch.codeName}
+                  </div>
+
+                  <div
+                    style={{
+                      height: 196,
+                      borderRadius: 14,
+                      border: '3px solid #111',
+                      background: '#191d28',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      position: 'relative',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div style={{ width: 168, height: 168 }}>
+                      <CharacterAvatar characterId={cid} showTag={false} />
+                    </div>
+                    <div className="polaroid-notmine-stamp">NOT MINE</div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 21, fontWeight: 900 }}>{ch.name}</span>
+                    <div style={{ display: 'flex', gap: 5 }}>
+                      {ch.factions.map((f) => (
+                        <span
+                          key={f}
+                          style={{
+                            background: FACTION_META[f].bg,
+                            color: FACTION_META[f].text,
+                            border: '1.8px solid #111',
+                            borderRadius: 999,
+                            padding: '1px 8px',
+                            fontSize: 11,
+                            fontWeight: 900,
+                          }}
+                        >
+                          {FACTION_META[f].label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      background: '#181c26',
+                      color: '#f2f5fc',
+                      borderRadius: 12,
+                      border: '2.5px solid #111',
+                      padding: '10px 12px',
+                      fontSize: 13,
+                      lineHeight: 1.55,
+                      fontWeight: 700,
+                      minHeight: 82,
+                    }}
+                  >
+                    {ch.description}
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontFamily: 'var(--font-tech)',
+                      fontSize: 11,
+                      fontWeight: 900,
+                      color: '#4e5669',
+                    }}
+                  >
+                    <span>SLOT {ch.slotCode}</span>
+                    <span>{ch.polaroidFooter}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            className="zzz-btn zzz-btn-confirm"
+            style={{ fontSize: 17 }}
+            onMouseEnter={() => sound.hover()}
+            onClick={(e) => {
+              e.stopPropagation();
+              sound.buy();
+              onSelectCharacter(draftChar);
+              setShowCharSelectModal(false);
+            }}
+          >
+            <span
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: '#2ad964',
+                color: '#111',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Check size={16} strokeWidth={3.5} />
+            </span>
+            <span>确认出战「{CHARACTERS[draftChar].name}」</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

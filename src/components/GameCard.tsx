@@ -18,10 +18,7 @@ export const StarGlyph: React.FC<{
   const { fill, glow } = palette[star];
   const cls = staticFlow ? 'card-stars-static' : inlineCenter ? 'card-stars-inline' : 'card-stars-row';
   return (
-    <div
-      className={cls}
-      style={glow ? { filter: `drop-shadow(${glow})` } : undefined}
-    >
+    <div className={cls} style={glow ? { filter: `drop-shadow(${glow})` } : undefined}>
       {Array.from({ length: star }).map((_, idx) => (
         <svg key={idx} width={size} height={size} viewBox="0 0 20 20" fill="none">
           <path
@@ -37,10 +34,34 @@ export const StarGlyph: React.FC<{
   );
 };
 
+const HIGHLIGHT_REGEX =
+  /(额外释放一次！|动能积蓄|新生之焰|燎原之火|小火苗|开幕|谢幕|蓄能|积蓄|力量|欢呼|连携)/g;
+
+const HIGHLIGHT_SET = new Set([
+  '开幕',
+  '谢幕',
+  '动能积蓄',
+  '蓄能',
+  '积蓄',
+  '力量',
+  '欢呼',
+  '连携',
+  '小火苗',
+  '新生之焰',
+  '燎原之火',
+]);
+
 export function renderHighlightedEffect(text: string): React.ReactNode {
-  const tokens = text.split(/(开幕|谢幕|动能积蓄|蓄能|积蓄)/g);
+  const tokens = text.split(HIGHLIGHT_REGEX);
   return tokens.map((part, idx) => {
-    if (part === '开幕' || part === '谢幕' || part === '动能积蓄' || part === '蓄能' || part === '积蓄') {
+    if (part === '额外释放一次！') {
+      return (
+        <span key={idx} style={{ color: '#7ce8ff', fontWeight: 900 }}>
+          {part}
+        </span>
+      );
+    }
+    if (HIGHLIGHT_SET.has(part)) {
       return (
         <span key={idx} className="kw-highlight">
           {part}
@@ -54,13 +75,14 @@ export function renderHighlightedEffect(text: string): React.ReactNode {
 export interface GameCardProps {
   cardId: CardId;
   star: StarLevel;
-  compact?: boolean; // Used in bench / battle slots where effect text can be hidden
-  battleMode?: boolean; // Stacked pills + bottom-centered stars matching ZZZ battle strip
-  textOnly?: boolean; // F-key toggle in bench view
+  compact?: boolean;
+  battleMode?: boolean;
+  textOnly?: boolean;
   overrideDamage?: number;
   overrideHits?: number;
   isBuffed?: boolean;
   isHitsBoosted?: boolean;
+  candyGlow?: boolean;
   interactive?: boolean;
   selected?: boolean;
   mergeHighlight?: boolean;
@@ -85,6 +107,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   overrideHits,
   isBuffed = false,
   isHitsBoosted = false,
+  candyGlow = false,
   interactive = false,
   selected = false,
   mergeHighlight = false,
@@ -116,6 +139,7 @@ export const GameCard: React.FC<GameCardProps> = ({
     selected ? 'selected-card' : '',
     mergeHighlight ? 'merge-target' : '',
     justMerged ? 'card-merge-burst' : '',
+    candyGlow && !resolvedDim ? 'candy-neon-glow' : '',
     activeFiring ? 'active-firing' : '',
     resolvedDim ? 'resolved-dim' : '',
   ]
@@ -144,7 +168,7 @@ export const GameCard: React.FC<GameCardProps> = ({
             <span>{def.name}</span>
             <span style={{ marginLeft: 4, color: star === 4 ? '#7ce8ff' : '#ffe226' }}>{star}★</span>
           </div>
-          <div style={{ fontSize: 11.5, lineHeight: 1.4, color: '#f3f6fc' }}>
+          <div style={{ fontSize: 11.5, lineHeight: 1.4, color: '#f3f6fc', whiteSpace: 'pre-line' }}>
             {renderHighlightedEffect(stats.effectText)}
           </div>
           <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
@@ -180,7 +204,6 @@ export const GameCard: React.FC<GameCardProps> = ({
           background: `linear-gradient(158deg, ${rarity.bgFrom} 0%, ${rarity.bgTo} 100%)`,
         }}
       >
-        {/* Faint ZZZ Spooky Graffiti Backdrop inside Rarity Frame */}
         <svg className="card-art-watermark" viewBox="0 0 160 120" fill="none" aria-hidden="true">
           <circle cx="132" cy="24" r="28" stroke="#fff" strokeWidth="4" opacity="0.1" />
           <path d="M12 98 C24 72 56 68 76 88" stroke="#fff" strokeWidth="5" opacity="0.09" strokeLinecap="round" />
@@ -208,7 +231,6 @@ export const GameCard: React.FC<GameCardProps> = ({
         )}
       </div>
 
-      {/* ZZZ Hollow Cipher Divider Strip + Category/Faction Pills */}
       {battleMode ? (
         <div className="card-tags-stacked">
           <span className="card-tag-pill" style={{ background: category.bg, color: category.text }}>
@@ -239,7 +261,9 @@ export const GameCard: React.FC<GameCardProps> = ({
           <span className="card-effect-watermark" aria-hidden="true">
             SPOOKY
           </span>
-          <div style={{ position: 'relative', zIndex: 1 }}>{renderHighlightedEffect(stats.effectText)}</div>
+          <div style={{ position: 'relative', zIndex: 1, whiteSpace: 'pre-line' }}>
+            {renderHighlightedEffect(stats.effectText)}
+          </div>
           <div className="card-micro-stamp" aria-hidden="true">
             <span>CARD</span>
             <span>▮▯▮▮</span>

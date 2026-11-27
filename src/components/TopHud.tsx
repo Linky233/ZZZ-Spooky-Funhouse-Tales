@@ -1,12 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Coins, Heart, Music, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react';
+import { BookOpen, Coins, Dumbbell, Heart, Music, RotateCcw, Volume2, VolumeX, Zap } from 'lucide-react';
+import { FACTION_META } from '../data/cards';
+import { CHARACTERS } from '../data/characters';
 import { MAX_HEARTS, MAX_ROUNDS } from '../data/rounds';
 import { sound } from '../engine/sound';
+import type { ArchetypeFaction, CharacterId } from '../types/game';
 
 interface TopHudProps {
   round: number;
   hearts: number;
   charge: number;
+  permanentPower?: number;
+  characterId?: CharacterId;
+  activeArchetype?: ArchetypeFaction | null;
   gold: number;
   muted: boolean;
   bgmEnabled?: boolean;
@@ -21,6 +27,9 @@ export const TopHud: React.FC<TopHudProps> = ({
   round,
   hearts,
   charge,
+  permanentPower = 0,
+  characterId = 'phoenix',
+  activeArchetype = null,
   gold,
   muted,
   bgmEnabled = true,
@@ -33,9 +42,11 @@ export const TopHud: React.FC<TopHudProps> = ({
   const [confirmRestart, setConfirmRestart] = useState(false);
   const [goldPop, setGoldPop] = useState<{ key: number; delta: number } | null>(null);
   const [chargePop, setChargePop] = useState<{ key: number; delta: number } | null>(null);
+  const [powerPop, setPowerPop] = useState<{ key: number; delta: number } | null>(null);
 
   const prevGoldRef = useRef(gold);
   const prevChargeRef = useRef(charge);
+  const prevPowerRef = useRef(permanentPower);
 
   useEffect(() => {
     if (!confirmRestart) return;
@@ -65,10 +76,24 @@ export const TopHud: React.FC<TopHudProps> = ({
     }
   }, [charge]);
 
+  useEffect(() => {
+    const diff = permanentPower - prevPowerRef.current;
+    prevPowerRef.current = permanentPower;
+    if (diff !== 0) {
+      const key = Date.now() + Math.random();
+      setPowerPop({ key, delta: diff });
+      const t = window.setTimeout(() => setPowerPop((p) => (p?.key === key ? null : p)), 1050);
+      return () => window.clearTimeout(t);
+    }
+  }, [permanentPower]);
+
   const padded = String(Math.max(0, gold)).padStart(8, '0');
   const leadingZeros = padded.slice(0, padded.length - String(Math.max(0, gold)).length);
   const activeDigits = String(Math.max(0, gold));
   const bonusHits = Math.floor(charge / 10);
+  const showChargeBadge = charge > 0 || activeArchetype === 'missile';
+  const showPowerBadge = permanentPower > 0;
+  const charMeta = CHARACTERS[characterId];
 
   return (
     <header className="top-hud">
@@ -90,17 +115,33 @@ export const TopHud: React.FC<TopHudProps> = ({
               setConfirmRestart(true);
             }
           }}
-          title="重新开始本局挑战"
+          title="重新开始挑战（返回选角界面可点首页）"
         >
           <RotateCcw size={15} color={confirmRestart ? '#ff621f' : undefined} />
           <span>{confirmRestart ? '确认重开?' : '重开'}</span>
         </button>
 
         <div className="zzz-pill">
+          <span style={{ fontSize: 13, fontWeight: 900, color: charMeta.themeColor }}>{charMeta.name}</span>
+          {activeArchetype && (
+            <span
+              style={{
+                background: FACTION_META[activeArchetype].bg,
+                color: FACTION_META[activeArchetype].text,
+                border: '1.5px solid #111',
+                borderRadius: 999,
+                padding: '0 7px',
+                fontSize: 11,
+                fontWeight: 900,
+              }}
+            >
+              {FACTION_META[activeArchetype].label}
+            </span>
+          )}
           <span style={{ fontFamily: 'var(--font-tech)', fontSize: 15 }}>
             回合: <strong style={{ color: 'var(--zzz-lime)' }}>{round}</strong>/{MAX_ROUNDS}
           </span>
-          <div style={{ display: 'flex', gap: 3, marginLeft: 4 }}>
+          <div style={{ display: 'flex', gap: 3, marginLeft: 2 }}>
             {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
               const alive = idx < hearts;
               return (
@@ -117,34 +158,53 @@ export const TopHud: React.FC<TopHudProps> = ({
           </div>
         </div>
 
-        <div
-          className={`charge-pill ${chargePop ? 'hud-value-pop' : ''}`}
-          style={{ position: 'relative' }}
-          title={`当前蓄能 ${charge} 点：所有「飞弹」攻击卡出手时连击 +${bonusHits}`}
-        >
-          <Zap size={16} fill="#e291ff" color="#fff" />
-          <span>蓄能</span>
-          <span style={{ fontFamily: 'var(--font-tech)', fontSize: 17, color: '#ffe226' }}>{charge}</span>
-          {bonusHits > 0 && (
-            <span
-              style={{
-                fontSize: 11,
-                background: '#ff2ea6',
-                color: '#fff',
-                padding: '1px 6px',
-                borderRadius: 999,
-                fontWeight: 900,
-              }}
-            >
-              飞弹+{bonusHits}段
-            </span>
-          )}
-          {chargePop && chargePop.delta > 0 && (
-            <span key={chargePop.key} className="hud-delta-float charge">
-              +{chargePop.delta}⚡
-            </span>
-          )}
-        </div>
+        {showChargeBadge && (
+          <div
+            className={`charge-pill ${chargePop ? 'hud-value-pop' : ''}`}
+            style={{ position: 'relative' }}
+            title={`当前蓄能 ${charge} 点：所有「飞弹」攻击卡出手时连击 +${bonusHits}`}
+          >
+            <Zap size={16} fill="#e291ff" color="#fff" />
+            <span>蓄能</span>
+            <span style={{ fontFamily: 'var(--font-tech)', fontSize: 17, color: '#ffe226' }}>{charge}</span>
+            {bonusHits > 0 && (
+              <span
+                style={{
+                  fontSize: 11,
+                  background: '#ff2ea6',
+                  color: '#fff',
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  fontWeight: 900,
+                }}
+              >
+                飞弹+{bonusHits}段
+              </span>
+            )}
+            {chargePop && chargePop.delta > 0 && (
+              <span key={chargePop.key} className="hud-delta-float charge">
+                +{chargePop.delta}⚡
+              </span>
+            )}
+          </div>
+        )}
+
+        {showPowerBadge && (
+          <div
+            className={`power-pill ${powerPop ? 'hud-value-pop' : ''}`}
+            style={{ position: 'relative' }}
+            title={`跨回合永久力量 ${permanentPower} 点：战斗开场直接继承，每点力量令所有攻击卡单次伤害 +1`}
+          >
+            <Dumbbell size={16} color="#ffe226" />
+            <span>永久力量</span>
+            <span style={{ fontFamily: 'var(--font-tech)', fontSize: 17, color: '#ffe226' }}>{permanentPower}</span>
+            {powerPop && powerPop.delta > 0 && (
+              <span key={powerPop.key} className="hud-delta-float gain">
+                +{powerPop.delta}
+              </span>
+            )}
+          </div>
+        )}
 
         <button
           className="zzz-pill"

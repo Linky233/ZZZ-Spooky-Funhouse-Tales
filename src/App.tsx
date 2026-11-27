@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CARDS } from './data/cards';
-import { rollEventChoicesForRound, STARTER_BOX_EVENT } from './data/events';
+import { getStarterBoxChoicesForCharacter, rollEventChoicesForRound } from './data/events';
 import { getRoundConfig, MAX_BENCH_SLOTS, MAX_BOARD_SLOTS, MAX_HEARTS, MAX_ROUNDS } from './data/rounds';
 import { resolveCombat } from './engine/combat';
 import {
@@ -13,8 +13,11 @@ import {
 import { rollShopSlots, rollStarterBoxCards } from './engine/shop';
 import { sound } from './engine/sound';
 import type {
+  AllCharacterRecords,
+  ArchetypeFaction,
   BattleResult,
   CardInstance,
+  CharacterId,
   GameEventDef,
   GamePhase,
   Rarity,
@@ -31,7 +34,8 @@ import { ShopView } from './components/ShopView';
 import { StartScreen } from './components/StartScreen';
 import { TopHud } from './components/TopHud';
 
-const RECORD_STORAGE_KEY = 'zzz_spooky_funhouse_record_v1';
+const RECORDS_STORAGE_KEY_V2 = 'zzz_spooky_funhouse_records_v2';
+const LEGACY_RECORD_KEY_V1 = 'zzz_spooky_funhouse_record_v1';
 
 const RARITY_RANK: Record<Rarity, number> = {
   legendary: 4,
@@ -40,18 +44,36 @@ const RARITY_RANK: Record<Rarity, number> = {
   common: 1,
 };
 
-function loadRecord(): RunRecord | null {
+function loadAllRecords(): AllCharacterRecords {
+  const empty: AllCharacterRecords = {
+    yuzuha: null,
+    belle: null,
+    phoenix: null,
+  };
   try {
-    const raw = localStorage.getItem(RECORD_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as RunRecord) : null;
+    const rawV2 = localStorage.getItem(RECORDS_STORAGE_KEY_V2);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2) as Partial<AllCharacterRecords>;
+      return {
+        yuzuha: parsed.yuzuha ?? null,
+        belle: parsed.belle ?? null,
+        phoenix: parsed.phoenix ?? null,
+      };
+    }
+    const rawV1 = localStorage.getItem(LEGACY_RECORD_KEY_V1);
+    if (rawV1) {
+      const v1 = JSON.parse(rawV1) as RunRecord;
+      return { ...empty, phoenix: v1 };
+    }
   } catch {
-    return null;
+    // Ignore storage read issues
   }
+  return empty;
 }
 
-function saveRecord(record: RunRecord) {
+function saveAllRecords(records: AllCharacterRecords) {
   try {
-    localStorage.setItem(RECORD_STORAGE_KEY, JSON.stringify(record));
+    localStorage.setItem(RECORDS_STORAGE_KEY_V2, JSON.stringify(records));
   } catch {
     // Ignore storage quota issues
   }
@@ -63,13 +85,18 @@ interface ToastItem {
 }
 
 export const App: React.FC = () => {
-  const [record, setRecord] = useState<RunRecord | null>(() => loadRecord());
+  const [records, setRecords] = useState<AllCharacterRecords>(() => loadAllRecords());
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterId>('yuzuha');
+  const [activeArchetype, setActiveArchetype] = useState<ArchetypeFaction | null>(null);
+  const [starterBoxName, setStarterBoxName] = useState<string>('初始礼盒');
+
   const [phase, setPhase] = useState<GamePhase>('start');
   const [round, setRound] = useState(1);
   const [hearts, setHearts] = useState(MAX_HEARTS);
   const [gold, setGold] = useState(0);
   const [charge, setCharge] = useState(0);
-  const [missileBoostActive, setMissileBoostActive] = useState(false);
+  const [permanentPower, setPermanentPower] = useState(0);
+  const [preBattlePowerSnapshot, setPreBattlePowerSnapshot] = useState(0);
 
   const [bench, setBench] = useState<Array<CardInstance | null>>(() => Array(MAX_BENCH_SLOTS).fill(null));
   const [board, setBoard] = useState<Array<CardInstance | null>>(() => Array(MAX_BOARD_SLOTS).fill(null));
@@ -77,11 +104,14 @@ export const App: React.FC = () => {
   const [detailMode, setDetailMode] = useState(false);
   const [lastMerge, setLastMerge] = useState<MergeFlashInfo | null>(null);
 
-  const [currentEvents, setCurrentEvents] = useState<GameEventDef[]>([STARTER_BOX_EVENT]);
+  const [currentEvents, setCurrentEvents] = useState<GameEventDef[]>(() =>
+    getStarterBoxChoicesForCharacter('yuzuha'),
+  );
   const [starterGrant, setStarterGrant] = useState<CardInstance[]>([]);
   const [hasShopThisRound, setHasShopThisRound] = useState(false);
   const [shopSlots, setShopSlots] = useState<ShopSlot[]>([]);
   const [freeRefreshes, setFreeRefreshes] = useState(0);
+  const [duplicatePurchasesLeft, setDuplicatePurchasesLeft] = useState(0);
   const [minRarityPerRefresh, setMinRarityPerRefresh] = useState<'epic' | 'legendary' | undefined>(undefined);
 
   const [battleResult, setBattleResult] = useState<BattleResult | null>(null);
@@ -94,13 +124,11 @@ export const App: React.FC = () => {
 
   const roundCfg = getRoundConfig(round);
 
-  // Switch BGM tempo/mood dynamically between calm prep/shop and intense combat
   useEffect(() => {
     const mood = phase === 'battle' || phase === 'battle_banner' ? 'battle' : 'calm';
     sound.setBgmMood(mood);
   }, [phase]);
 
-  // Unlock procedural BGM on first user pointer/key gesture
   useEffect(() => {
     const unlockAudio = () => {
       if (!sound.muted && sound.bgmEnabled) {
@@ -132,7 +160,9 @@ export const App: React.FC = () => {
     setHearts(MAX_HEARTS);
     setGold(0);
     setCharge(0);
-    setMissileBoostActive(false);
+    setPermanentPower(0);
+    setPreBattlePowerSnapshot(0);
+    setActiveArchetype(null);
     setBench(Array(MAX_BENCH_SLOTS).fill(null));
     setBoard(Array(MAX_BOARD_SLOTS).fill(null));
     setBenchPage(0);
@@ -141,30 +171,33 @@ export const App: React.FC = () => {
     setHasShopThisRound(false);
     setShopSlots([]);
     setFreeRefreshes(0);
+    setDuplicatePurchasesLeft(0);
     setMinRarityPerRefresh(undefined);
     setBattleResult(null);
     setSpawnOverflowCount(0);
     setIsNewRecord(false);
-    setCurrentEvents([STARTER_BOX_EVENT]);
+    setCurrentEvents(getStarterBoxChoicesForCharacter(selectedCharacter));
     setPhase('round_banner');
-  }, []);
+  }, [selectedCharacter]);
 
   const handleDismissPrepBanner = useCallback(() => {
     sound.click();
     if (round === 1) {
-      setCurrentEvents([STARTER_BOX_EVENT]);
+      setCurrentEvents(getStarterBoxChoicesForCharacter(selectedCharacter));
     } else {
       setCurrentEvents(rollEventChoicesForRound(round));
     }
     setPhase('event');
-  }, [round]);
+  }, [round, selectedCharacter]);
 
   const handleConfirmEvent = useCallback(
     (chosen: GameEventDef) => {
       sound.buy();
       if (chosen.kind === 'starter_box') {
-        const cards = rollStarterBoxCards();
-        setMissileBoostActive(true);
+        const faction = chosen.starterFaction ?? 'missile';
+        const cards = rollStarterBoxCards(faction);
+        setActiveArchetype(faction);
+        setStarterBoxName(chosen.name);
         setStarterGrant(cards);
         setBench((prev) => {
           const next = [...prev];
@@ -183,18 +216,20 @@ export const App: React.FC = () => {
         pushToast(`事件奖励：获得 ${chosen.bonusGold} 枚金币！`);
       }
       setFreeRefreshes(chosen.freeRefreshes ?? 0);
+      setDuplicatePurchasesLeft(chosen.duplicatePurchasesCount ?? 0);
       setMinRarityPerRefresh(chosen.minRarityPerRefresh);
       setHasShopThisRound(true);
       setShopSlots(
         rollShopSlots({
           round,
-          missileBoostActive,
+          characterId: selectedCharacter,
+          boostedFaction: activeArchetype,
           minRarityPerRefresh: chosen.minRarityPerRefresh,
         }),
       );
       setPhase('shop');
     },
-    [missileBoostActive, pushToast, round],
+    [activeArchetype, pushToast, round, selectedCharacter],
   );
 
   const handleBuyFromShop = useCallback(
@@ -208,18 +243,37 @@ export const App: React.FC = () => {
         return;
       }
 
-      const newCard = createCardInstance(slot.cardId, 1);
+      const nextBench = [...bench];
+      nextBench[emptyBenchIdx] = createCardInstance(slot.cardId, 1);
+
+      let duplicated = false;
+      let dupOverflow = false;
+      if (duplicatePurchasesLeft > 0) {
+        setDuplicatePurchasesLeft((n) => Math.max(0, n - 1));
+        const secondEmpty = nextBench.findIndex((c) => c === null);
+        if (secondEmpty !== -1) {
+          nextBench[secondEmpty] = createCardInstance(slot.cardId, 1);
+          duplicated = true;
+        } else {
+          dupOverflow = true;
+        }
+      }
+
       sound.buy();
       setGold((g) => g - slot.price);
-      setBench((prev) => {
-        const next = [...prev];
-        next[emptyBenchIdx] = newCard;
-        return next;
-      });
+      setBench(nextBench);
       setShopSlots((prev) => prev.map((s) => (s.slotIndex === slotIndex ? { ...s, sold: true } : s)));
-      pushToast(`购入 1★「${CARDS[slot.cardId].name}」`);
+
+      const cardName = CARDS[slot.cardId].name;
+      if (duplicated) {
+        pushToast(`购入 1★「${cardName}」×2（三购复制触发！）`);
+      } else if (dupOverflow) {
+        pushToast(`购入 1★「${cardName}」（仓库已满，额外复制卡未能入库）`);
+      } else {
+        pushToast(`购入 1★「${cardName}」`);
+      }
     },
-    [bench, gold, pushToast, shopSlots],
+    [bench, duplicatePurchasesLeft, gold, pushToast, shopSlots],
   );
 
   const handleRefreshShop = useCallback(() => {
@@ -234,11 +288,12 @@ export const App: React.FC = () => {
     setShopSlots(
       rollShopSlots({
         round,
-        missileBoostActive,
+        characterId: selectedCharacter,
+        boostedFaction: activeArchetype,
         minRarityPerRefresh,
       }),
     );
-  }, [freeRefreshes, gold, minRarityPerRefresh, missileBoostActive, round]);
+  }, [activeArchetype, freeRefreshes, gold, minRarityPerRefresh, round, selectedCharacter]);
 
   const handleMoveOrMerge = useCallback(
     (from: CardLoc, to: CardLoc) => {
@@ -261,6 +316,16 @@ export const App: React.FC = () => {
         if (outcome) {
           setAt(from, null);
           setAt(to, outcome.upgradedCard);
+
+          let overflow = 0;
+          if (outcome.spawnedCards.length > 0) {
+            for (const sp of outcome.spawnedCards) {
+              const emptyIdx = nextBench.findIndex((s) => s === null);
+              if (emptyIdx === -1) overflow++;
+              else nextBench[emptyIdx] = createCardInstance(sp.cardId, sp.star);
+            }
+          }
+
           setBench(nextBench);
           setBoard(nextBoard);
           sound.merge(outcome.upgradedCard.star);
@@ -272,7 +337,7 @@ export const App: React.FC = () => {
           if (outcome.bonusGold > 0) {
             setGold((g) => g + outcome.bonusGold);
           }
-          pushToast(outcome.message);
+          pushToast(`${outcome.message}${overflow > 0 ? `（仓库满舍弃${overflow}张衍生卡）` : ''}`);
           return;
         }
       }
@@ -380,20 +445,25 @@ export const App: React.FC = () => {
 
   const handleStartBattle = useCallback(() => {
     sound.click();
+    setPreBattlePowerSnapshot(permanentPower);
     const res = resolveCombat({
       board,
       round,
       charge,
+      permanentPower,
     });
     setBattleResult(res);
     setPhase('battle_banner');
-  }, [board, charge, round]);
+  }, [board, charge, permanentPower, round]);
 
   const handleBattlePlaybackComplete = useCallback(() => {
     if (!battleResult) return;
 
     if (battleResult.goldFromCards > 0) {
       setGold((g) => g + battleResult.goldFromCards);
+    }
+    if (battleResult.finalPermanentPower !== permanentPower) {
+      setPermanentPower(battleResult.finalPermanentPower);
     }
     if (battleResult.spawnedCards.length > 0) {
       const instances = battleResult.spawnedCards.map((c) => createCardInstance(c.cardId, c.star));
@@ -425,7 +495,7 @@ export const App: React.FC = () => {
     }
 
     setPhase('round_result');
-  }, [battleResult, bench, pushToast]);
+  }, [battleResult, bench, permanentPower, pushToast]);
 
   const handleContinueAfterRoundResult = useCallback(() => {
     if (!battleResult) return;
@@ -437,21 +507,27 @@ export const App: React.FC = () => {
     if (isGameOver || isFinalRound) {
       const cleared = !isGameOver && battleResult.passed;
       if (cleared) {
-        const currentBest = record?.bestScore ?? 0;
+        const prevCharRecord = records[selectedCharacter];
+        const currentBest = prevCharRecord?.bestScore ?? 0;
         const beatBest = battleResult.finalScore > currentBest;
         setIsNewRecord(beatBest);
-        const updated: RunRecord = {
+        const updatedRecord: RunRecord = {
           bestScore: Math.max(currentBest, battleResult.finalScore),
           bestLineup: beatBest
             ? board
                 .filter((c): c is CardInstance => c !== null)
                 .map((c) => ({ cardId: c.cardId, star: c.star }))
-            : record?.bestLineup ?? [],
-          clears: (record?.clears ?? 0) + 1,
+            : prevCharRecord?.bestLineup ?? [],
+          bestArchetype: beatBest ? activeArchetype ?? undefined : prevCharRecord?.bestArchetype,
+          clears: (prevCharRecord?.clears ?? 0) + 1,
           updatedAt: new Date().toISOString(),
         };
-        setRecord(updated);
-        saveRecord(updated);
+        const nextAll: AllCharacterRecords = {
+          ...records,
+          [selectedCharacter]: updatedRecord,
+        };
+        setRecords(nextAll);
+        saveAllRecords(nextAll);
       } else {
         setIsNewRecord(false);
       }
@@ -467,7 +543,7 @@ export const App: React.FC = () => {
     setBattleResult(null);
     setRound((r) => r + 1);
     setPhase('round_banner');
-  }, [battleResult, board, hearts, record, round, roundCfg.baseGold]);
+  }, [activeArchetype, battleResult, board, hearts, records, round, roundCfg.baseGold, selectedCharacter]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -529,10 +605,10 @@ export const App: React.FC = () => {
   };
 
   const allOwnedCards = [...bench, ...board].filter((c): c is CardInstance => c !== null);
+  const currentCharBest = records[selectedCharacter]?.bestScore ?? 0;
 
   return (
     <div className="game-shell">
-      {/* Subtle Graffiti Background Watermark */}
       <div className="spooky-watermark" aria-hidden="true">
         <div className="spooky-watermark-row">SPOOKY FANGHOUSE NIGHT · SPOOKY FANGHOUSE NIGHT</div>
         <div className="spooky-watermark-row">FANGHOUSE NIGHT · SPOOKY FANGHOUSE NIGHT · SPOOKY</div>
@@ -540,7 +616,6 @@ export const App: React.FC = () => {
         <div className="spooky-watermark-row">FANGHOUSE NIGHT · SPOOKY FANGHOUSE NIGHT · SPOOKY</div>
       </div>
 
-      {/* Toasts */}
       <div className="toast-stack">
         {toasts.map((t) => (
           <div key={t.id} className="toast-item">
@@ -551,9 +626,11 @@ export const App: React.FC = () => {
 
       {phase === 'start' && (
         <StartScreen
-          record={record}
+          records={records}
+          selectedCharacter={selectedCharacter}
           muted={muted}
           bgmEnabled={bgmEnabled}
+          onSelectCharacter={setSelectedCharacter}
           onToggleMute={toggleMute}
           onToggleBgm={toggleBgm}
           onStart={startNewRun}
@@ -570,6 +647,9 @@ export const App: React.FC = () => {
             round={round}
             hearts={hearts}
             charge={charge}
+            permanentPower={permanentPower}
+            characterId={selectedCharacter}
+            activeArchetype={activeArchetype}
             gold={gold}
             muted={muted}
             bgmEnabled={bgmEnabled}
@@ -595,6 +675,7 @@ export const App: React.FC = () => {
 
           {phase === 'starter_grant' && (
             <StarterGrantModal
+              boxName={starterBoxName}
               cards={starterGrant}
               disabled={showCodex}
               onConfirm={() => {
@@ -609,6 +690,7 @@ export const App: React.FC = () => {
               slots={shopSlots}
               gold={gold}
               freeRefreshes={freeRefreshes}
+              duplicatePurchasesLeft={duplicatePurchasesLeft}
               minRarityPerRefresh={minRarityPerRefresh}
               benchCount={bench.filter(Boolean).length}
               maxBench={MAX_BENCH_SLOTS}
@@ -658,9 +740,11 @@ export const App: React.FC = () => {
 
       {phase === 'battle' && battleResult && (
         <BattleView
+          characterId={selectedCharacter}
           roundCfg={roundCfg}
           hearts={hearts}
           charge={charge}
+          initialPermanentPower={preBattlePowerSnapshot}
           muted={muted}
           bgmEnabled={bgmEnabled}
           onToggleMute={toggleMute}
@@ -707,11 +791,17 @@ export const App: React.FC = () => {
 
       {phase === 'final_result' && battleResult && (
         <FinalResultModal
+          characterId={selectedCharacter}
+          archetype={activeArchetype}
           cleared={hearts > 0 && battleResult.passed}
           finalScore={battleResult.finalScore}
           isNewRecord={isNewRecord}
-          bestScore={Math.max(record?.bestScore ?? 0, battleResult.passed && hearts > 0 ? battleResult.finalScore : 0)}
+          bestScore={Math.max(
+            currentCharBest,
+            battleResult.passed && hearts > 0 ? battleResult.finalScore : 0,
+          )}
           charge={charge}
+          permanentPower={permanentPower}
           lineup={board}
           onRestart={startNewRun}
           onBackHome={() => {
@@ -721,7 +811,13 @@ export const App: React.FC = () => {
         />
       )}
 
-      {showCodex && <CodexModal onClose={() => setShowCodex(false)} />}
+      {showCodex && (
+        <CodexModal
+          initialCharacter={selectedCharacter}
+          initialArchetype={activeArchetype}
+          onClose={() => setShowCodex(false)}
+        />
+      )}
     </div>
   );
 };

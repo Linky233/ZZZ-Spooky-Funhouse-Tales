@@ -1824,3 +1824,51 @@ header.top-hud {
   background: #4e566b;
   border-radius: 999px;
 }
+
+/* ================= Multi-Archetype HUD, Candy Glow & Agent Assist Styles ================= */
+.power-pill {
+  background: linear-gradient(180deg, #472e17 0%, #24160a 100%);
+  border: 2.5px solid #f0b632;
+  box-shadow: 0 0 12px rgba(240, 182, 50, 0.35), 0 3px 0 #090b10;
+  color: #ffe8b8;
+  border-radius: 12px;
+  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.game-card.candy-neon-glow {
+  border-color: #ff5ac4;
+  box-shadow: 0 0 0 2px #7ce8ff, 0 0 18px rgba(255, 71, 184, 0.65), 0 5px 0 rgba(0, 0, 0, 0.55);
+}
+
+@keyframes agentDashIn {
+  0% {
+    opacity: 0;
+    transform: translate(-45px, 8px) scale(0.84) rotate(-6deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.06) rotate(-2deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(12px, -4px) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(32px, -8px) scale(0.95);
+  }
+}
+
+.agent-dash-pop {
+  position: absolute;
+  left: 38%;
+  bottom: 14%;
+  z-index: 11;
+  pointer-events: none;
+  animation: agentDashIn 0.55s cubic-bezier(0.18, 0.89, 0.32, 1.2) forwards;
+}

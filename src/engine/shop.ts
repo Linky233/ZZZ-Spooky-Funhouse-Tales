@@ -1,10 +1,13 @@
-import { ALL_CARD_IDS, CARDS, MISSILE_CARD_IDS, UNIVERSAL_CARD_IDS } from '../data/cards';
-import type { CardId, CardInstance, Rarity, ShopSlot } from '../types/game';
+import { ALL_CARD_IDS, CARDS, getCardsByCharacter, getCardsByFaction, UNIVERSAL_CARD_IDS } from '../data/cards';
+import { CHARACTERS } from '../data/characters';
+import type { ArchetypeFaction, CardId, CardInstance, CharacterId, Rarity, ShopSlot } from '../types/game';
 import { createCardInstance } from './merge';
 
 export interface ShopRollOptions {
   round: number;
-  missileBoostActive: boolean;
+  characterId?: CharacterId;
+  boostedFaction?: ArchetypeFaction | null;
+  missileBoostActive?: boolean; // Backward-compat alias for missile boost
   minRarityPerRefresh?: 'epic' | 'legendary';
   rng?: () => number;
 }
@@ -36,8 +39,7 @@ function pickWeightedRarity(round: number, minRarity: Rarity | undefined, rng: (
     return RARITY_ORDER[r] >= RARITY_ORDER[minRarity];
   });
 
-  // Fallback if minRarity has 0 total weight in early round
-  let total = entries.reduce((sum, [, w]) => sum + w, 0);
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
   if (total <= 0) {
     return minRarity ?? 'common';
   }
@@ -52,37 +54,72 @@ function pickWeightedRarity(round: number, minRarity: Rarity | undefined, rng: (
 
 function pickCardOfRarity(
   rarity: Rarity,
-  missileBoostActive: boolean,
+  characterId: CharacterId,
+  boostedFaction: ArchetypeFaction | null,
   rng: () => number,
 ): CardId {
-  const missileCandidates = MISSILE_CARD_IDS.filter((id) => CARDS[id].rarity === rarity);
-  const universalCandidates = UNIVERSAL_CARD_IDS.filter((id) => CARDS[id].rarity === rarity);
+  const charPool = getCardsByCharacter(characterId).filter(
+    (id) => CARDS[id].rarity === rarity && !CARDS[id].shopPoolExclude,
+  );
+  const universalPool = UNIVERSAL_CARD_IDS.filter(
+    (id) => CARDS[id].rarity === rarity && !CARDS[id].shopPoolExclude,
+  );
 
-  // With 飞弹礼盒 active, ~78% weight goes to 飞弹 faction when available
-  if (missileCandidates.length > 0 && universalCandidates.length > 0) {
-    const missileChance = missileBoostActive ? 0.78 : 0.55;
-    const pool = rng() < missileChance ? missileCandidates : universalCandidates;
-    return pool[Math.floor(rng() * pool.length)];
+  if (boostedFaction) {
+    const primaryPool = charPool.filter((id) => CARDS[id].faction === boostedFaction);
+    const secondaryPool = charPool.filter((id) => CARDS[id].faction !== boostedFaction);
+
+    const buckets: Array<{ items: CardId[]; weight: number }> = [];
+    if (primaryPool.length > 0) buckets.push({ items: primaryPool, weight: 74 });
+    if (universalPool.length > 0) buckets.push({ items: universalPool, weight: 18 });
+    if (secondaryPool.length > 0) buckets.push({ items: secondaryPool, weight: 8 });
+
+    const totalW = buckets.reduce((acc, b) => acc + b.weight, 0);
+    if (totalW > 0) {
+      let r = rng() * totalW;
+      for (const b of buckets) {
+        r -= b.weight;
+        if (r <= 0) {
+          return b.items[Math.floor(rng() * b.items.length)];
+        }
+      }
+      const last = buckets[buckets.length - 1];
+      return last.items[Math.floor(rng() * last.items.length)];
+    }
   }
 
-  const combined = [...missileCandidates, ...universalCandidates];
+  const combined = [...charPool, ...universalPool];
   if (combined.length > 0) {
     return combined[Math.floor(rng() * combined.length)];
   }
 
-  return ALL_CARD_IDS[Math.floor(rng() * ALL_CARD_IDS.length)];
+  const fallback = ALL_CARD_IDS.filter((id) => !CARDS[id].shopPoolExclude);
+  return fallback[Math.floor(rng() * fallback.length)];
 }
 
 export function rollShopSlots(options: ShopRollOptions): ShopSlot[] {
-  const { round, missileBoostActive, minRarityPerRefresh } = options;
+  const { round, minRarityPerRefresh } = options;
   const rng = options.rng ?? Math.random;
+
+  const boostedFaction: ArchetypeFaction | null =
+    options.boostedFaction ?? (options.missileBoostActive ? 'missile' : null);
+
+  let characterId: CharacterId = options.characterId ?? 'phoenix';
+  if (!options.characterId && boostedFaction) {
+    for (const c of Object.values(CHARACTERS)) {
+      if (c.factions.includes(boostedFaction)) {
+        characterId = c.id;
+        break;
+      }
+    }
+  }
 
   const guaranteedIndex = minRarityPerRefresh ? Math.floor(rng() * 3) : -1;
 
   return [0, 1, 2].map((slotIndex) => {
     const minRarity = slotIndex === guaranteedIndex ? minRarityPerRefresh : undefined;
     const rarity = pickWeightedRarity(round, minRarity, rng);
-    const cardId = pickCardOfRarity(rarity, missileBoostActive, rng);
+    const cardId = pickCardOfRarity(rarity, characterId, boostedFaction, rng);
     return {
       slotIndex,
       cardId,
@@ -93,28 +130,38 @@ export function rollShopSlots(options: ShopRollOptions): ShopSlot[] {
 }
 
 /**
- * Grants the starter 飞弹礼盒 cards (Round 1):
- * "随机获得1张卡牌和2张「飞弹」卡牌"
- * Always guarantees at least 1 attack card so Round 1 (target 17) is never unwinnable.
+ * Grants the Round 1 starter gift box cards for any of the 6 archetypes:
+ * "随机获得1张卡牌和2张「<流派>」卡牌"
+ * Always guarantees at least 1 attack card so Round 1 (target 17) is immediately playable.
  */
-export function rollStarterBoxCards(rng: () => number = Math.random): CardInstance[] {
-  const commonMissile: CardId[] = ['missile_salvo', 'kinetic_charge', 'energy_directive'];
-  const commonUniversal: CardId[] = ['power_strike', 'first_strike'];
+export function rollStarterBoxCards(
+  faction: ArchetypeFaction = 'missile',
+  rng: () => number = Math.random,
+): CardInstance[] {
+  const commonFaction = getCardsByFaction(faction).filter(
+    (id) => CARDS[id].rarity === 'common' && !CARDS[id].shopPoolExclude,
+  );
+  const commonUniversal = UNIVERSAL_CARD_IDS.filter(
+    (id) => CARDS[id].rarity === 'common' && !CARDS[id].shopPoolExclude,
+  );
 
-  // Pick 2 distinct common missile cards, guaranteeing at least 1 missile attacker
-  const m1 = commonMissile[Math.floor(rng() * commonMissile.length)];
-  const remainingMissile = commonMissile.filter((id) => id !== m1);
-  let m2 = remainingMissile[Math.floor(rng() * remainingMissile.length)];
+  const f1 = commonFaction[Math.floor(rng() * commonFaction.length)];
+  const f2 = commonFaction[Math.floor(rng() * commonFaction.length)];
 
-  // Ensure we don't roll two non-attackers (impossible since only kinetic_charge is support,
-  // and m1 != m2 guarantees at least 1 attacker!)
-  const randomPool: CardId[] = [...commonUniversal, ...commonMissile];
+  const randomPool = [...commonUniversal, ...commonFaction];
   let r3 = randomPool[Math.floor(rng() * randomPool.length)];
-  if (r3 === m1 && r3 === 'kinetic_charge') {
-    r3 = commonUniversal[Math.floor(rng() * commonUniversal.length)];
+
+  const picked: CardId[] = [f1, f2, r3];
+  const hasAttacker = picked.some((id) => CARDS[id].category === 'attack');
+  if (!hasAttacker) {
+    const attackCandidates = [...commonFaction, ...commonUniversal].filter(
+      (id) => CARDS[id].category === 'attack',
+    );
+    if (attackCandidates.length > 0) {
+      r3 = attackCandidates[Math.floor(rng() * attackCandidates.length)];
+      picked[2] = r3;
+    }
   }
 
-  // Prefer classic starter feel: put kinetic_charge first if present
-  const picked: CardId[] = [m1, m2, r3];
   return picked.map((id) => createCardInstance(id, 1));
 }

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Coins, Flame, Heart, RotateCcw, Sparkles, Trophy } from 'lucide-react';
-import { getCardDef } from '../data/cards';
+import { Check, ChevronDown, ChevronUp, Coins, Dumbbell, Flame, Heart, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import { FACTION_META, getCardDef } from '../data/cards';
+import { CHARACTERS } from '../data/characters';
 import { MAX_HEARTS, MAX_ROUNDS } from '../data/rounds';
 import { sound } from '../engine/sound';
-import type { BattleResult, CardInstance, RoundConfig } from '../types/game';
+import type { ArchetypeFaction, BattleResult, CardInstance, CharacterId, RoundConfig } from '../types/game';
 import { GameCard } from './GameCard';
+import { CharacterMiniBadge } from './SceneArt';
 
 function useAnimatedCounter(target: number, durationMs = 520): number {
   const [val, setVal] = useState(0);
@@ -100,7 +102,6 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         回合: {roundCfg.round}/{MAX_ROUNDS}
       </div>
 
-      {/* Hearts Row */}
       <div style={{ display: 'flex', gap: 8 }}>
         {Array.from({ length: MAX_HEARTS }).map((_, idx) => (
           <Heart
@@ -121,7 +122,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         </div>
       )}
 
-      {/* Blue/Orange Score Ratio Bar with Left Flame Badge */}
+      {/* Score Ratio Bar */}
       <div style={{ position: 'relative', width: 'min(490px, 86vw)', display: 'flex', alignItems: 'center' }}>
         <div
           style={{
@@ -232,6 +233,17 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
             </div>
           )}
 
+          {result.permanentPowerGained > 0 && (
+            <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%', animationDelay: '0.25s' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-tech)', fontSize: 15 }}>
+                <Dumbbell size={17} color="#ffe226" /> 永久力量 +{result.permanentPowerGained}（现为 {result.finalPermanentPower}）
+              </span>
+              <span style={{ background: '#f0b632', color: '#111', fontWeight: 900, borderRadius: 999, padding: '2px 14px', fontSize: 12 }}>
+                跨回合保留
+              </span>
+            </div>
+          )}
+
           {result.spawnedCards.length > 0 && (
             <div className="zzz-pill reward-row-anim" style={{ justifyContent: 'space-between', width: '100%', animationDelay: '0.28s' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
@@ -258,7 +270,6 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         </div>
       )}
 
-      {/* Expandable Damage Breakdown */}
       <button
         className="zzz-pill"
         style={{ cursor: 'pointer', fontSize: 12 }}
@@ -276,7 +287,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
-            width: 'min(540px, 90vw)',
+            width: 'min(560px, 92vw)',
             background: '#191d28',
             border: '2.5px solid #0b0d12',
             borderRadius: 14,
@@ -340,27 +351,34 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 };
 
 interface FinalResultModalProps {
+  characterId: CharacterId;
+  archetype: ArchetypeFaction | null;
   cleared: boolean;
   finalScore: number;
   isNewRecord: boolean;
   bestScore: number;
   charge: number;
+  permanentPower?: number;
   lineup: Array<CardInstance | null>;
   onRestart: () => void;
   onBackHome: () => void;
 }
 
 export const FinalResultModal: React.FC<FinalResultModalProps> = ({
+  characterId,
+  archetype,
   cleared,
   finalScore,
   isNewRecord,
   bestScore,
   charge,
+  permanentPower = 0,
   lineup,
   onRestart,
   onBackHome,
 }) => {
   const animatedFinal = useAnimatedCounter(finalScore, 750);
+  const charDef = CHARACTERS[characterId];
 
   useEffect(() => {
     if (cleared) {
@@ -407,16 +425,6 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             overflow: 'hidden',
           }}
         >
-          {/* Decorative comic stars */}
-          <svg
-            viewBox="0 0 800 180"
-            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 150, pointerEvents: 'none' }}
-            fill="none"
-          >
-            <path d="M58 28 L66 48 L88 48 L70 60 L76 80 L58 68 L40 80 L46 60 L28 48 L50 48 Z" fill="#ffb826" opacity="0.85" />
-            <path d="M710 18 L724 44 L754 34 L736 60 L758 80 L726 78 L718 106 L702 80 L674 86 L694 60 Z" fill="#b8297a" opacity="0.45" />
-          </svg>
-
           <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <span className={cleared ? 'victory-graffiti' : 'defeat-graffiti'}>
               {cleared ? 'VICTORY' : 'GAME OVER'}
@@ -438,7 +446,6 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             )}
           </div>
 
-          {/* Score Header Bar matching Snipaste 22-44-32 */}
           <div
             style={{
               position: 'relative',
@@ -454,11 +461,31 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Trophy size={24} color="#ffe226" />
+              <CharacterMiniBadge who={characterId} size={42} />
+              <Trophy size={22} color="#ffe226" />
               <div>
-                <div style={{ fontSize: 19, fontWeight: 900 }}>本次得分</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 19, fontWeight: 900 }}>本次得分（{charDef.name}）</span>
+                  {archetype && (
+                    <span
+                      style={{
+                        background: FACTION_META[archetype].bg,
+                        color: FACTION_META[archetype].text,
+                        border: '1.8px solid #111',
+                        borderRadius: 999,
+                        padding: '1px 9px',
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                      }}
+                    >
+                      {FACTION_META[archetype].label}流
+                    </span>
+                  )}
+                </div>
                 <div style={{ fontSize: 12, color: '#b4c2e0' }}>
-                  最终蓄能：{charge}（飞弹 +{Math.floor(charge / 10)} 段） · 历史最高：{bestScore.toLocaleString()}
+                  {charge > 0 ? `最终蓄能：${charge}（飞弹 +${Math.floor(charge / 10)} 段） · ` : ''}
+                  {permanentPower > 0 ? `永久力量：${permanentPower} · ` : ''}
+                  该角色最高：{bestScore.toLocaleString()}
                 </div>
               </div>
             </div>
@@ -494,7 +521,7 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             </div>
           </div>
 
-          {/* Final 6-Card Lineup Showcase with Connected Blue Slot Badges */}
+          {/* Final 6-Card Lineup Showcase */}
           <div
             style={{
               position: 'relative',
@@ -506,13 +533,7 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
               padding: '14px 14px 12px',
             }}
           >
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
-                gap: 10,
-              }}
-            >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 }}>
               {lineup.slice(0, 6).map((card, idx) => (
                 <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
                   {card ? (
@@ -557,10 +578,9 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
             </div>
           </div>
 
-          {/* Actions */}
           <div style={{ position: 'relative', zIndex: 2, display: 'flex', gap: 14, width: '100%', justifyContent: 'center', marginTop: 2 }}>
             <button className="zzz-btn" style={{ minWidth: 170 }} onClick={onBackHome}>
-              返回首页
+              返回选角首页
             </button>
             <button
               className="zzz-btn zzz-btn-primary"

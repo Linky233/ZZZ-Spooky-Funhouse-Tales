@@ -1,7 +1,8 @@
+import type { CardFaction } from '../types/game';
+
 /**
  * Studio-grade Web Audio synthesizer & procedural ZZZ Spooky-Electro BGM engine.
- * Zero external audio assets needed; gracefully handles browser autoplay policies,
- * SFX mute toggle, and BGM mood switching ('calm' for menu/shop/prep, 'battle' for combat).
+ * Includes bespoke SFX for all 6 archetypes (Missile, Fireball, Candy, Tanuki, Cheer, Chain).
  */
 export type BgmMood = 'calm' | 'battle';
 
@@ -29,7 +30,6 @@ class SoundEngine {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.85;
 
-      // Gentle dynamics compressor so rapid multi-hit missile salvos never clip
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.knee.value = 18;
@@ -209,13 +209,29 @@ class SoundEngine {
     const bar = Math.floor(step / 16) % 4;
     const isBattle = this.bgmMood === 'battle';
 
-    // Spooky C-minor / Eb-major ZZZ cassette-funk bassline (Hz)
-    const bassRoots = bar === 2 ? [103.83, 103.83, 123.47, 130.81] : bar === 3 ? [98.0, 98.0, 116.54, 123.47] : [65.41, 65.41, 77.78, 98.0];
+    const bassRoots =
+      bar === 2
+        ? [103.83, 103.83, 123.47, 130.81]
+        : bar === 3
+          ? [98.0, 98.0, 116.54, 123.47]
+          : [65.41, 65.41, 77.78, 98.0];
     const bassPattern = [
-      bassRoots[0], 0, bassRoots[0] * 2, 0,
-      bassRoots[1], 0, bassRoots[2], 0,
-      bassRoots[0], bassRoots[0], 0, bassRoots[2],
-      bassRoots[3], 0, bassRoots[2], 0,
+      bassRoots[0],
+      0,
+      bassRoots[0] * 2,
+      0,
+      bassRoots[1],
+      0,
+      bassRoots[2],
+      0,
+      bassRoots[0],
+      bassRoots[0],
+      0,
+      bassRoots[2],
+      bassRoots[3],
+      0,
+      bassRoots[2],
+      0,
     ];
     const bassNote = bassPattern[s];
     if (bassNote > 0) {
@@ -230,7 +246,6 @@ class SoundEngine {
       );
     }
 
-    // Crisp lo-fi hi-hat & kick groove
     if (s % 4 === 0) {
       this.playTone(isBattle ? 105 : 88, 0.09, 'sine', isBattle ? 0.065 : 0.04, 0, 32);
     }
@@ -240,9 +255,10 @@ class SoundEngine {
       this.playNoise(0.03, isBattle ? 0.016 : 0.01, 0, 'highpass', 5200, 5200, 0.8);
     }
 
-    // Spooky Funhouse bell / theremin lead motif
     const spookyLeadA = [523.25, 0, 622.25, 0, 783.99, 0, 739.99, 622.25, 587.33, 0, 0, 493.88, 523.25, 0, 0, 0];
-    const spookyLeadB = [783.99, 0, 932.33, 783.99, 739.99, 0, 622.25, 0, 587.33, 622.25, 587.33, 0, 493.88, 0, 392.0, 0];
+    const spookyLeadB = [
+      783.99, 0, 932.33, 783.99, 739.99, 0, 622.25, 0, 587.33, 622.25, 587.33, 0, 493.88, 0, 392.0, 0,
+    ];
     const leadSeq = bar % 2 === 0 ? spookyLeadA : spookyLeadB;
     const lead = leadSeq[s];
     if (lead > 0) {
@@ -354,6 +370,17 @@ class SoundEngine {
     this.playTone(990, 0.14, 'triangle', 0.07, 0.12, 1320);
   }
 
+  cheerPop() {
+    this.playNoise(0.12, 0.05, 0, 'highpass', 2800, 6200, 1.2);
+    this.playTone(587.33, 0.09, 'triangle', 0.09, 0, 880);
+    this.playTone(880, 0.13, 'sine', 0.09, 0.045, 1174.66);
+  }
+
+  powerUp() {
+    this.playTone(180, 0.14, 'sawtooth', 0.09, 0, 360, 1200);
+    this.playTone(360, 0.14, 'triangle', 0.08, 0.05, 540);
+  }
+
   cardSpawn() {
     this.playTone(698.46, 0.08, 'sine', 0.09, 0, 880);
     this.playTone(1046.5, 0.14, 'triangle', 0.09, 0.05, 1396.9);
@@ -366,10 +393,63 @@ class SoundEngine {
 
   missileHit(hitIdx = 0) {
     const pitch = 175 + Math.min(hitIdx, 14) * 19;
-    // Sub-bass punch + crunch noise + comic zap!
     this.playTone(pitch, 0.1, 'sawtooth', 0.1, 0, 48, 950);
     this.playTone(pitch * 2.15, 0.055, 'square', 0.052, 0, 105, 2200);
     this.playNoise(0.095, 0.085, 0, 'lowpass', 1500 + Math.min(hitIdx, 10) * 120, 220, 1.2);
+  }
+
+  factionLaunch(faction: CardFaction) {
+    switch (faction) {
+      case 'fireball':
+        this.playNoise(0.14, 0.06, 0, 'lowpass', 1100, 320, 1.3);
+        this.playTone(220, 0.11, 'sawtooth', 0.07, 0, 520, 1400);
+        break;
+      case 'candy':
+        this.playTone(680, 0.065, 'sine', 0.08, 0, 1240);
+        this.playTone(1020, 0.05, 'triangle', 0.05, 0.03, 1560);
+        break;
+      case 'tanuki':
+        this.playNoise(0.08, 0.055, 0, 'bandpass', 1600, 450, 1.6);
+        this.playTone(240, 0.08, 'sawtooth', 0.07, 0, 140, 1100);
+        break;
+      case 'chain':
+        this.playNoise(0.07, 0.05, 0, 'highpass', 2600, 5400, 1.4);
+        this.playTone(540, 0.07, 'square', 0.06, 0, 960, 2600);
+        break;
+      case 'cheer':
+        this.playNoise(0.09, 0.045, 0, 'bandpass', 2200, 3800, 1.3);
+        this.playTone(440, 0.075, 'triangle', 0.065, 0, 820);
+        break;
+      default:
+        this.missileLaunch();
+        break;
+    }
+  }
+
+  factionHit(faction: CardFaction, hitIdx = 0) {
+    const step = Math.min(hitIdx, 16);
+    switch (faction) {
+      case 'fireball':
+        this.playTone(145 + step * 14, 0.14, 'sawtooth', 0.11, 0, 42, 820);
+        this.playNoise(0.14, 0.095, 0, 'lowpass', 1400, 180, 1.1);
+        break;
+      case 'candy':
+        this.playTone(420 + step * 35, 0.085, 'triangle', 0.095, 0, 190);
+        this.playTone(980 + step * 48, 0.06, 'sine', 0.07, 0.015, 1420);
+        this.playNoise(0.065, 0.055, 0, 'bandpass', 2200, 900, 1.3);
+        break;
+      case 'tanuki':
+        this.playTone(165 + step * 16, 0.09, 'sawtooth', 0.1, 0, 55, 980);
+        this.playNoise(0.08, 0.08, 0, 'bandpass', 1800 + step * 90, 360, 1.5);
+        break;
+      case 'chain':
+        this.playTone(320 + step * 28, 0.075, 'square', 0.075, 0, 120, 2400);
+        this.playNoise(0.075, 0.07, 0, 'highpass', 1900, 600, 1.3);
+        break;
+      default:
+        this.missileHit(hitIdx);
+        break;
+    }
   }
 
   milestone(tier: 1 | 2 | 3 = 1) {
