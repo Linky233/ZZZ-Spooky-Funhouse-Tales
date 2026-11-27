@@ -335,12 +335,14 @@ export const EventModal: React.FC<EventModalProps> = ({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 }}>
                   {board.slice(0, 6).map((c, idx) =>
                     c ? (
-                      <GameCard key={c.uid} cardId={c.cardId} star={c.star} compact />
+                      <div key={c.uid} className="final-showcase-card" style={{ height: 142 }}>
+                        <GameCard cardId={c.cardId} star={c.star} compact />
+                      </div>
                     ) : (
                       <div
                         key={idx}
                         style={{
-                          minHeight: 118,
+                          height: 142,
                           borderRadius: 12,
                           border: '2px dashed #32384a',
                           display: 'flex',
@@ -365,7 +367,9 @@ export const EventModal: React.FC<EventModalProps> = ({
                 {benchCards.length > 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 }}>
                     {benchCards.map((c) => (
-                      <GameCard key={c.uid} cardId={c.cardId} star={c.star} compact />
+                      <div key={c.uid} className="final-showcase-card" style={{ height: 142 }}>
+                        <GameCard cardId={c.cardId} star={c.star} compact />
+                      </div>
                     ))}
                   </div>
                 ) : (

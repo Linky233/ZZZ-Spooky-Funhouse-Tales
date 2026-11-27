@@ -178,16 +178,11 @@ export const ShopView: React.FC<ShopViewProps> = ({
             return (
               <div
                 key={slot.slotIndex}
+                className="shop-pod"
                 style={{
-                  width: 268,
-                  height: 424,
-                  borderRadius: 22,
-                  border: '4px solid #0d0f15',
                   borderTop: '8px solid #6b3b24',
                   background: 'linear-gradient(180deg, #323746 0%, #1d202b 100%)',
                   padding: 14,
-                  display: 'flex',
-                  flexDirection: 'column',
                   justifyContent: 'space-between',
                   opacity: 0.78,
                   boxShadow: '0 10px 24px rgba(0,0,0,0.45)',
@@ -216,6 +211,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   style={{
                     marginTop: 12,
                     height: 44,
+                    flexShrink: 0,
                     borderRadius: 999,
                     background: '#13161f',
                     border: '2.5px solid #0b0d12',
@@ -245,17 +241,12 @@ export const ShopView: React.FC<ShopViewProps> = ({
           return (
             <div
               key={`${slot.slotIndex}-${dealGeneration}`}
-              className="shop-card-deal"
+              className="shop-card-deal shop-pod"
               style={{
                 animationDelay: `${idx * 0.055}s`,
-                width: 268,
-                borderRadius: 22,
-                border: '4px solid #0d0f15',
                 borderTop: `8px solid ${topCapColor}`,
                 background: 'linear-gradient(180deg, #52596d 0%, #2d3240 100%)',
                 padding: 12,
-                display: 'flex',
-                flexDirection: 'column',
                 gap: 10,
                 boxShadow:
                   def.rarity === 'legendary'
@@ -276,12 +267,14 @@ export const ShopView: React.FC<ShopViewProps> = ({
               {/* Owned counter & chain-merge / evolution hint */}
               <div
                 style={{
-                  minHeight: 30,
+                  height: 30,
+                  flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  flexWrap: 'wrap',
-                  gap: 6,
+                  flexWrap: 'nowrap',
+                  overflow: 'hidden',
+                  gap: 5,
                   fontSize: 12,
                   fontWeight: 800,
                   color: '#d4dced',
@@ -350,6 +343,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
               {/* Price + Confirm Capsule */}
               <div
                 style={{
+                  flexShrink: 0,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',

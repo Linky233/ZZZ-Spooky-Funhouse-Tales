@@ -76,18 +76,22 @@ export const CodexModal: React.FC<CodexModalProps> = ({
   const renderInspector = () => (
     <div
       style={{
+        height: '100%',
+        minHeight: 0,
         background: 'linear-gradient(180deg, #4b5266 0%, #2b303f 100%)',
         border: '3px solid #0b0d12',
         borderRadius: 18,
-        padding: 14,
+        padding: 12,
         display: 'flex',
         flexDirection: 'column',
-        gap: 10,
+        gap: 9,
+        overflow: 'hidden',
       }}
     >
       {/* Star Switcher Pill */}
       <div
         style={{
+          flexShrink: 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -127,33 +131,52 @@ export const CodexModal: React.FC<CodexModalProps> = ({
         </button>
       </div>
 
-      <GameCard cardId={selectedId} star={clampedStar} />
+      <div className="codex-preview-card">
+        <GameCard cardId={selectedId} star={clampedStar} />
+      </div>
 
-      {/* Keyword Glossary Box (`名词解析`) */}
-      {activeKeywords.length > 0 && (
-        <div
-          style={{
-            background: '#171b26',
-            border: '2px solid #0b0d12',
-            borderRadius: 12,
-            padding: '8px 10px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
-        >
-          <div style={{ fontSize: 11, fontWeight: 900, color: '#9aa4ba' }}>名词解析</div>
-          {activeKeywords.map((kw) => (
+      {/* Fixed-flex Keyword Glossary Box (`名词解析`) so layout never jumps */}
+      <div
+        style={{
+          flex: '1 1 0',
+          minHeight: 0,
+          overflowY: 'auto',
+          background: '#171b26',
+          border: '2px solid #0b0d12',
+          borderRadius: 12,
+          padding: '8px 10px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+        }}
+      >
+        <div style={{ fontSize: 11, fontWeight: 900, color: '#9aa4ba', flexShrink: 0 }}>名词解析</div>
+        {activeKeywords.length > 0 ? (
+          activeKeywords.map((kw) => (
             <div key={kw} style={{ fontSize: 12, lineHeight: 1.45, color: '#dce4f5' }}>
               <strong style={{ color: '#ffd633' }}>【{kw}】</strong>：{KEYWORD_GLOSSARY[kw]}
             </div>
-          ))}
-        </div>
-      )}
+          ))
+        ) : (
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 12,
+              color: '#6b748a',
+              fontWeight: 700,
+            }}
+          >
+            该卡牌无额外关键词机制
+          </div>
+        )}
+      </div>
 
       <div
         style={{
-          marginTop: 'auto',
+          flexShrink: 0,
           background: '#151822',
           border: '2px solid #0b0d12',
           borderRadius: 10,
@@ -199,8 +222,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
       <div
         className="modal-pop-in"
         style={{
-          width: 'min(1140px, 96vw)',
-          maxHeight: '90vh',
+          width: 'min(1120px, 95vw)',
+          height: 'min(686px, 90vh)',
           background: '#2b303d',
           border: '4px solid #0b0d12',
           borderRadius: 24,
@@ -214,6 +237,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
         {/* Top ZZZ Header Bar: Mode Switch (`图鉴` / `推荐`) + 4 Agent Folder Tabs */}
         <div
           style={{
+            flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -291,18 +315,20 @@ export const CodexModal: React.FC<CodexModalProps> = ({
         {mode === 'guide' ? (
           <div
             style={{
+              flex: '1 1 0',
+              minHeight: 0,
               display: 'grid',
-              gridTemplateColumns: '1fr 320px',
-              gap: 16,
-              padding: 16,
-              overflowY: 'auto',
+              gridTemplateColumns: '1fr 330px',
+              gap: 14,
+              padding: 14,
+              overflow: 'hidden',
               background: '#191d28',
             }}
           >
             {/* Left Recommended Lineup & Archetype Overview */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, height: '100%', minHeight: 0, overflowY: 'auto', paddingRight: 2 }}>
               {/* Sub-tabs for the character's 2 archetypes + Early/Final Lineup Toggle */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
                 <div style={{ display: 'flex', gap: 10 }}>
                   {CHARACTERS[guideChar].factions.map((fac) => {
                     const active = guideFaction === fac;
@@ -339,6 +365,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Recommended Cards Row */}
               <div
                 style={{
+                  flexShrink: 0,
                   background: '#222736',
                   border: '3px solid #0b0d12',
                   borderRadius: 16,
@@ -351,7 +378,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: showEarlyLineup ? 'repeat(3, minmax(0, 180px))' : 'repeat(6, minmax(0, 1fr))',
+                    gridTemplateColumns: showEarlyLineup ? 'repeat(3, minmax(0, 150px))' : 'repeat(6, minmax(0, 1fr))',
                     gap: 10,
                   }}
                 >
@@ -360,14 +387,17 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     return (
                       <div key={`${cid}-${idx}`} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
                         <div
+                          className="codex-guide-card"
                           onClick={() => handleSelectCard(cid)}
                           onMouseEnter={() => sound.hover()}
                           style={{
                             width: '100%',
+                            height: 158,
                             borderRadius: 13,
                             padding: 2,
                             border: isSel ? '3px solid #d8ff00' : '3px solid transparent',
                             cursor: 'pointer',
+                            display: 'flex',
                           }}
                         >
                           <GameCard cardId={cid} star={showEarlyLineup ? 1 : 3} compact battleMode />
@@ -395,10 +425,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               {/* Verbatim 流派概述 + 运营技巧 */}
               <div
                 style={{
+                  flex: '1 1 0',
+                  minHeight: 0,
                   background: '#222736',
                   border: '3px solid #0b0d12',
                   borderRadius: 16,
-                  padding: 16,
+                  padding: 15,
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
@@ -426,15 +458,15 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     border: '2px solid #0b0d12',
                     borderRadius: 12,
                     padding: '10px 14px',
-                    fontSize: 14,
-                    lineHeight: 1.65,
+                    fontSize: 13.5,
+                    lineHeight: 1.62,
                     color: '#f3f6fc',
                     fontWeight: 700,
                   }}
                 >
                   {guide.summary}
                 </div>
-                <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7, fontSize: 13, color: '#d7dfef' }}>
+                <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.68, fontSize: 13, color: '#d7dfef' }}>
                   {guide.tips.map((tip, i) => (
                     <li key={i}>{tip}</li>
                   ))}
@@ -447,17 +479,21 @@ export const CodexModal: React.FC<CodexModalProps> = ({
         ) : (
           <div
             style={{
+              flex: '1 1 0',
+              minHeight: 0,
               display: 'grid',
-              gridTemplateColumns: '1fr 320px',
-              gap: 16,
-              padding: 16,
-              overflowY: 'auto',
+              gridTemplateColumns: '1fr 330px',
+              gap: 14,
+              padding: 14,
+              overflow: 'hidden',
               background: '#1c202c',
             }}
           >
-            {/* Left 6×3 ZZZ HOLLOW Binder Grid (18 cards per character tab / 7 universal) */}
+            {/* Left 6×3 ZZZ HOLLOW Binder Grid (always 18 fixed-height slots across all 4 tabs) */}
             <div
               style={{
+                height: '100%',
+                minHeight: 0,
                 background: '#e5e8f0',
                 borderRadius: 16,
                 border: '3px solid #0b0d12',
@@ -467,13 +503,29 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 gap: 8,
               }}
             >
-              {codexTab !== 'universal' && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontWeight: 900, fontSize: 14, color: '#141720' }}>
-                      {CHARACTERS[codexTab].fullName}专属卡池（共 18 张）
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px', flexShrink: 0, minHeight: 26 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontWeight: 900, fontSize: 14, color: '#141720' }}>
+                    {codexTab === 'universal'
+                      ? `通用卡池（共 ${UNIVERSAL_CARD_IDS.length} 张）`
+                      : `${CHARACTERS[codexTab].fullName}专属卡池（共 18 张）`}
+                  </span>
+                  {codexTab === 'universal' ? (
+                    <span
+                      style={{
+                        background: FACTION_META.universal.bg,
+                        color: FACTION_META.universal.text,
+                        border: '1.8px solid #111',
+                        borderRadius: 999,
+                        padding: '1px 10px',
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                      }}
+                    >
+                      通用 ({UNIVERSAL_CARD_IDS.length})
                     </span>
-                    {CHARACTERS[codexTab].factions.map((f) => (
+                  ) : (
+                    CHARACTERS[codexTab].factions.map((f) => (
                       <span
                         key={f}
                         style={{
@@ -488,39 +540,48 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       >
                         {FACTION_META[f].label} (9)
                       </span>
-                    ))}
-                  </div>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: '#4e5669' }}>
-                    点击右侧星级箭头可预览 1★ ~ 4★
-                  </span>
+                    ))
+                  )}
                 </div>
-              )}
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#4e5669' }}>
+                  点击右侧星级箭头可预览 1★ ~ 4★
+                </span>
+              </div>
 
               <div
                 style={{
+                  flex: '1 1 0',
+                  minHeight: 0,
                   background: '#181b24',
                   borderRadius: 12,
                   border: '2.5px solid #0b0d12',
                   padding: 10,
                   display: 'grid',
                   gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+                  gridTemplateRows: 'repeat(3, minmax(0, 1fr))',
                   gap: 8,
                 }}
               >
-                {list.map((id) => {
+                {Array.from({ length: 18 }).map((_, slotIdx) => {
+                  const id = list[slotIdx];
+                  if (!id) {
+                    return (
+                      <div key={`empty-${slotIdx}`} className="codex-binder-empty" aria-hidden="true">
+                        <span style={{ fontSize: 28, lineHeight: 1, fontWeight: 400 }}>×</span>
+                        <span>EMPTY</span>
+                      </div>
+                    );
+                  }
                   const isSelected = id === selectedId;
                   return (
                     <div
                       key={id}
+                      className="codex-binder-cell"
                       onMouseEnter={() => sound.hover()}
                       onClick={() => handleSelectCard(id)}
                       style={{
-                        borderRadius: 13,
-                        padding: 2,
                         border: isSelected ? '3px solid #d8ff00' : '3px solid transparent',
                         boxShadow: isSelected ? '0 0 14px rgba(216,255,0,0.4)' : 'none',
-                        cursor: 'pointer',
-                        transition: 'transform 0.12s ease',
                       }}
                     >
                       <GameCard cardId={id} star={1} compact battleMode />

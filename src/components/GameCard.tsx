@@ -261,7 +261,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           <span className="card-effect-watermark" aria-hidden="true">
             SPOOKY
           </span>
-          <div style={{ position: 'relative', zIndex: 1, whiteSpace: 'pre-line' }}>
+          <div className="card-effect-text">
             {renderHighlightedEffect(stats.effectText)}
           </div>
           <div className="card-micro-stamp" aria-hidden="true">

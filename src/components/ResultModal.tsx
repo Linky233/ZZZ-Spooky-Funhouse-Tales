@@ -537,12 +537,14 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
               {lineup.slice(0, 6).map((card, idx) => (
                 <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
                   {card ? (
-                    <GameCard cardId={card.cardId} star={card.star} compact battleMode />
+                    <div className="final-showcase-card" style={{ width: '100%', height: 146 }}>
+                      <GameCard cardId={card.cardId} star={card.star} compact battleMode />
+                    </div>
                   ) : (
                     <div
                       style={{
                         width: '100%',
-                        minHeight: 132,
+                        height: 146,
                         borderRadius: 12,
                         border: '2px dashed #3e4763',
                         display: 'flex',
