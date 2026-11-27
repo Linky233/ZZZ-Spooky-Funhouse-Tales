@@ -58,21 +58,21 @@ function pickCardOfRarity(
   boostedFaction: ArchetypeFaction | null,
   rng: () => number,
 ): CardId {
-  const charPool = getCardsByCharacter(characterId).filter(
-    (id) => CARDS[id].rarity === rarity && !CARDS[id].shopPoolExclude,
-  );
   const universalPool = UNIVERSAL_CARD_IDS.filter(
     (id) => CARDS[id].rarity === rarity && !CARDS[id].shopPoolExclude,
   );
 
+  // Once an archetype starter box is selected in Round 1, the shop pool is strictly
+  // restricted to that archetype's cards + universal cards (matching live gameplay:
+  // cards from the character's other archetype never appear in the shop).
   if (boostedFaction) {
-    const primaryPool = charPool.filter((id) => CARDS[id].faction === boostedFaction);
-    const secondaryPool = charPool.filter((id) => CARDS[id].faction !== boostedFaction);
+    const primaryPool = getCardsByFaction(boostedFaction).filter(
+      (id) => CARDS[id].rarity === rarity && !CARDS[id].shopPoolExclude,
+    );
 
     const buckets: Array<{ items: CardId[]; weight: number }> = [];
-    if (primaryPool.length > 0) buckets.push({ items: primaryPool, weight: 74 });
-    if (universalPool.length > 0) buckets.push({ items: universalPool, weight: 18 });
-    if (secondaryPool.length > 0) buckets.push({ items: secondaryPool, weight: 8 });
+    if (primaryPool.length > 0) buckets.push({ items: primaryPool, weight: 72 });
+    if (universalPool.length > 0) buckets.push({ items: universalPool, weight: 28 });
 
     const totalW = buckets.reduce((acc, b) => acc + b.weight, 0);
     if (totalW > 0) {
@@ -86,8 +86,16 @@ function pickCardOfRarity(
       const last = buckets[buckets.length - 1];
       return last.items[Math.floor(rng() * last.items.length)];
     }
+
+    const factionFallback = [...getCardsByFaction(boostedFaction), ...UNIVERSAL_CARD_IDS].filter(
+      (id) => !CARDS[id].shopPoolExclude,
+    );
+    return factionFallback[Math.floor(rng() * factionFallback.length)];
   }
 
+  const charPool = getCardsByCharacter(characterId).filter(
+    (id) => CARDS[id].rarity === rarity && !CARDS[id].shopPoolExclude,
+  );
   const combined = [...charPool, ...universalPool];
   if (combined.length > 0) {
     return combined[Math.floor(rng() * combined.length)];

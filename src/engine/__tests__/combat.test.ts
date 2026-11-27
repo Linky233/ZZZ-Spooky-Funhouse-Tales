@@ -568,7 +568,7 @@ describe('7. Full 61-Card Catalog, Merge/Evolution, Sell & Shop Rules', () => {
     expect(previewSellCard(mk('precision_charge', 2), 36).chargeGain).toBe(13);
   });
 
-  it('幻化之火 transforms into rightmost card at own star & shop filters by character and excludes 新生之焰', () => {
+  it('幻化之火 transforms into rightmost card at own star & shop strictly restricts to selected archetype + universal and excludes 新生之焰', () => {
     const res = resolveCombat({
       round: 2,
       board: [mk('phantom_fire', 3), mk('hard_candy', 1), mk('power_strike', 1)],
@@ -576,12 +576,31 @@ describe('7. Full 61-Card Catalog, Merge/Evolution, Sell & Shop Rules', () => {
     // Slot 0 becomes 3★ 强力打击 (108*2 = 216), Slot 1 = 50, Slot 2 = 54
     expect(res.slotContributions).toEqual([216, 50, 54]);
 
-    for (let i = 0; i < 40; i++) {
-      const slots = rollShopSlots({ round: 5, characterId: 'phoenix', boostedFaction: 'fireball' });
-      for (const s of slots) {
-        expect(s.cardId).not.toBe('newborn_flame');
-        const owner = CARDS[s.cardId!].owner;
-        expect(owner === undefined || owner === 'phoenix').toBe(true);
+    const cases = [
+      { characterId: 'yuzuha', faction: 'candy' },
+      { characterId: 'yuzuha', faction: 'tanuki' },
+      { characterId: 'belle', faction: 'cheer' },
+      { characterId: 'belle', faction: 'chain' },
+      { characterId: 'phoenix', faction: 'missile' },
+      { characterId: 'phoenix', faction: 'fireball' },
+    ] as const;
+
+    for (const { characterId, faction } of cases) {
+      for (let round = 2; round <= 9; round++) {
+        for (let i = 0; i < 20; i++) {
+          const slots = rollShopSlots({
+            round,
+            characterId,
+            boostedFaction: faction,
+            minRarityPerRefresh: round === 6 ? 'epic' : round === 9 ? 'legendary' : undefined,
+          });
+          for (const s of slots) {
+            expect(s.cardId).not.toBe('newborn_flame');
+            const def = CARDS[s.cardId!];
+            expect(def.faction === faction || def.faction === 'universal').toBe(true);
+            expect(def.owner === undefined || def.owner === characterId).toBe(true);
+          }
+        }
       }
     }
 
@@ -589,6 +608,7 @@ describe('7. Full 61-Card Catalog, Merge/Evolution, Sell & Shop Rules', () => {
       const box = rollStarterBoxCards(f);
       expect(box).toHaveLength(3);
       expect(box.some((c) => CARDS[c.cardId].category === 'attack')).toBe(true);
+      expect(box.every((c) => CARDS[c.cardId].faction === f || CARDS[c.cardId].faction === 'universal')).toBe(true);
     }
 
     const rolled = rollMomentumChargeCards(3, 2, () => 0.5);
