@@ -400,7 +400,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
       </div>
 
       {/* Start Button */}
-      <div style={{ marginTop: 20 }}>
+      <div style={{ marginTop: 20, position: 'relative', zIndex: 3 }}>
         <button
           className="zzz-btn zzz-btn-primary pulse-lime"
           style={{ fontSize: 19, padding: '13px 48px', borderRadius: 999 }}

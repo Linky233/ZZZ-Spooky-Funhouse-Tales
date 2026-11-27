@@ -97,6 +97,7 @@ body,
 
 .start-console-outer {
   position: relative;
+  z-index: 1;
   width: min(996px, 95vw);
   max-height: calc(100vh - 138px);
   overflow-y: auto;
@@ -325,6 +326,8 @@ button.zzz-pill:hover {
 }
 
 .zzz-btn {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
