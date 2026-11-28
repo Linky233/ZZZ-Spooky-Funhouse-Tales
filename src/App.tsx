@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CARDS } from './data/cards';
 import { getStarterBoxChoicesForCharacter, rollEventChoicesForRound } from './data/events';
 import { getRoundConfig, MAX_BENCH_SLOTS, MAX_BOARD_SLOTS, MAX_HEARTS, MAX_ROUNDS } from './data/rounds';
@@ -118,6 +118,19 @@ export const App: React.FC = () => {
   const [spawnOverflowCount, setSpawnOverflowCount] = useState(0);
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
+  const codexTrigger = useRef<HTMLElement | null>(null);
+  const openCodex = useCallback(() => {
+    codexTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sound.click();
+    setShowCodex(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!showCodex && codexTrigger.current) {
+      if (codexTrigger.current.isConnected) codexTrigger.current.focus({ preventScroll: true });
+      codexTrigger.current = null;
+    }
+  }, [showCodex]);
   const [muted, setMuted] = useState(false);
   const [bgmEnabled, setBgmEnabled] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -382,6 +395,10 @@ export const App: React.FC = () => {
       if (!card) return;
 
       const preview = previewSellCard(card, charge);
+      if (round === 1 && [...bench, ...board].filter(Boolean).length === 1 && !preview.spawnChargeCards) {
+        pushToast('首回合没有商店，请保留最后一张卡牌用于出战。');
+        return;
+      }
 
       const nextBench = [...bench];
       const nextBoard = [...board];
@@ -420,7 +437,7 @@ export const App: React.FC = () => {
         pushToast(`出售「${CARDS[card.cardId].name}」：当前蓄能为 0，未产生百分比增量`);
       }
     },
-    [bench, board, charge, pushToast],
+    [bench, board, charge, pushToast, round],
   );
 
   const handleSortBench = useCallback(() => {
@@ -550,8 +567,13 @@ export const App: React.FC = () => {
       if (e.key === 'Tab') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        sound.click();
-        setShowCodex((v) => !v);
+        if (e.repeat) return;
+        if (showCodex) {
+          sound.click();
+          setShowCodex(false);
+        } else {
+          openCodex();
+        }
         return;
       }
       if (e.key === 'Escape' && showCodex) {
@@ -587,7 +609,7 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [handleSortBench, hasShopThisRound, phase, showCodex]);
+  }, [handleSortBench, hasShopThisRound, openCodex, phase, showCodex]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -607,8 +629,8 @@ export const App: React.FC = () => {
   const allOwnedCards = [...bench, ...board].filter((c): c is CardInstance => c !== null);
   const currentCharBest = records[selectedCharacter]?.bestScore ?? 0;
 
-  return (
-    <div className="game-shell">
+  const game = (
+    <div className="game-shell" inert={showCodex}>
       <div className="spooky-watermark" aria-hidden="true">
         <div className="spooky-watermark-row">SPOOKY FANGHOUSE NIGHT · SPOOKY FANGHOUSE NIGHT</div>
         <div className="spooky-watermark-row">FANGHOUSE NIGHT · SPOOKY FANGHOUSE NIGHT · SPOOKY</div>
@@ -634,10 +656,7 @@ export const App: React.FC = () => {
           onToggleMute={toggleMute}
           onToggleBgm={toggleBgm}
           onStart={startNewRun}
-          onOpenCodex={() => {
-            sound.click();
-            setShowCodex(true);
-          }}
+          onOpenCodex={openCodex}
         />
       )}
 
@@ -655,10 +674,7 @@ export const App: React.FC = () => {
             bgmEnabled={bgmEnabled}
             onToggleMute={toggleMute}
             onToggleBgm={toggleBgm}
-            onOpenCodex={() => {
-              sound.click();
-              setShowCodex(true);
-            }}
+            onOpenCodex={openCodex}
             onRestart={startNewRun}
           />
 
@@ -811,6 +827,12 @@ export const App: React.FC = () => {
         />
       )}
 
+    </div>
+  );
+
+  return (
+    <>
+      {game}
       {showCodex && (
         <CodexModal
           initialCharacter={selectedCharacter}
@@ -818,6 +840,6 @@ export const App: React.FC = () => {
           onClose={() => setShowCodex(false)}
         />
       )}
-    </div>
+    </>
   );
 };

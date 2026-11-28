@@ -37,6 +37,39 @@ body,
 }
 
 /* ZZZ Diagonal Scanline + Spooky Watermark Canvas */
+.viewport-frame {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.game-viewport {
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  transform-origin: top left;
+}
+
+.rotate-prompt {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+
+.rotate-prompt svg {
+  transform: rotate(90deg);
+  color: var(--zzz-lime);
+}
+
+.rotate-prompt strong { font-size: 22px; }
+.rotate-prompt span { color: var(--text-muted); }
+
 .game-shell {
   position: relative;
   width: 100%;
@@ -98,8 +131,8 @@ body,
 .start-console-outer {
   position: relative;
   z-index: 1;
-  width: min(996px, 95vw);
-  max-height: calc(100vh - 138px);
+  width: min(996px, 95cqw);
+  max-height: calc(100cqh - 138px);
   overflow-y: auto;
   border-radius: 26px;
   border: 4px solid #0b0d12;
@@ -914,8 +947,8 @@ header.top-hud {
 }
 
 .bench-tray {
-  height: clamp(168px, 24.5vh, 208px);
-  flex: 0 0 clamp(168px, 24.5vh, 208px);
+  height: clamp(168px, 24.5cqh, 208px);
+  flex: 0 0 clamp(168px, 24.5cqh, 208px);
   background: linear-gradient(180deg, #4b5163 0%, #313644 100%);
   border: 3px solid #0e1015;
   border-radius: 18px;
@@ -1231,8 +1264,8 @@ header.top-hud {
 
 .battle-board-chassis {
   position: relative;
-  height: clamp(168px, 24.5vh, 208px);
-  flex: 0 0 clamp(168px, 24.5vh, 208px);
+  height: clamp(168px, 24.5cqh, 208px);
+  flex: 0 0 clamp(168px, 24.5cqh, 208px);
   margin: 0 18px;
   background: linear-gradient(180deg, #3a4052 0%, #1d212d 100%);
   border: 3px solid #0b0d12;
@@ -1414,7 +1447,7 @@ header.top-hud {
 /* Progress Bar with 3 Milestones */
 .scare-bar-wrap {
   position: relative;
-  width: min(560px, 50vw);
+  width: min(560px, 50cqw);
   height: 26px;
   background: #141720;
   border: 3px solid #0a0c10;
@@ -1815,7 +1848,7 @@ header.top-hud {
 }
 
 /* Responsive layout fallback for narrower viewports */
-@media (max-width: 920px) {
+@container (max-width: 920px) {
   .start-console-inner {
     grid-template-columns: 1fr;
   }
@@ -1938,7 +1971,7 @@ header.top-hud {
 }
 
 .codex-preview-card .card-art-zone {
-  height: clamp(148px, 24vh, 186px);
+  height: clamp(148px, 24cqh, 186px);
   flex: 0 0 auto;
   aspect-ratio: auto;
 }
@@ -1951,7 +1984,7 @@ header.top-hud {
 
 .shop-pod {
   width: 268px;
-  height: min(448px, calc(100vh - 208px));
+  height: min(448px, calc(100cqh - 208px));
   min-height: 368px;
   border-radius: 22px;
   border: 4px solid #0d0f15;
@@ -1965,7 +1998,7 @@ header.top-hud {
 }
 
 .shop-pod .card-art-zone {
-  height: clamp(134px, 23.5vh, 174px);
+  height: clamp(134px, 23.5cqh, 174px);
   flex: 0 0 auto;
   aspect-ratio: auto;
 }

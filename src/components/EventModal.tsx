@@ -295,8 +295,8 @@ export const EventModal: React.FC<EventModalProps> = ({
           <div
             className="modal-pop-in"
             style={{
-              width: 'min(920px, 94vw)',
-              maxHeight: '84vh',
+              width: 'min(920px, 94cqw)',
+              maxHeight: '84cqh',
               background: '#191d28',
               border: '4px solid #0b0d12',
               borderRadius: 20,

@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { MAX_BENCH_SLOTS, MAX_BOARD_SLOTS } from '../data/rounds';
+import { getClosingSlot, OPENING_SLOT } from '../engine/board';
 import { canMergeCards, previewSellCard } from '../engine/merge';
 import { sound } from '../engine/sound';
 import type { CardInstance, RoundConfig } from '../types/game';
@@ -140,7 +141,8 @@ export const PrepView: React.FC<PrepViewProps> = ({
   );
 
   const benchCount = bench.filter(Boolean).length;
-  const boardHasAnyCard = board.slice(0, roundCfg.unlockedSlots).some(Boolean);
+  const closingSlot = getClosingSlot(board, roundCfg.unlockedSlots);
+  const boardHasAnyCard = closingSlot !== -1;
   const pageOffset = benchPage * 6;
   const visibleBenchIndices = [0, 1, 2, 3, 4, 5].map((i) => pageOffset + i);
 
@@ -448,8 +450,8 @@ export const PrepView: React.FC<PrepViewProps> = ({
             const card = board[slotIdx];
             const loc: CardLoc = { zone: 'board', index: slotIdx };
             const key = `board-${slotIdx}`;
-            const isOpeningSlot = slotIdx === 0;
-            const isClosingSlot = isUnlocked && slotIdx === roundCfg.unlockedSlots - 1;
+            const isOpeningSlot = slotIdx === OPENING_SLOT;
+            const isClosingSlot = slotIdx === closingSlot;
             const isMergeable = Boolean(
               isUnlocked && activePick && !isSameLoc(activePick.loc, loc) && card && canMergeCards(activePick.card, card),
             );

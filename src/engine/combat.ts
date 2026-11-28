@@ -1,5 +1,6 @@
 import { getCardDef, getCardStarStats } from '../data/cards';
 import { getRoundConfig } from '../data/rounds';
+import { getClosingSlot, OPENING_SLOT } from './board';
 import type {
   BattleResult,
   BattleStep,
@@ -89,11 +90,8 @@ export function resolveCombat(input: CombatInput): BattleResult {
 
   const tenChargeStacks = Math.floor(charge / 10);
 
-  // Locate initial rightmost occupied slot for 幻化之火 ("变成末位卡牌")
-  let initialLastOccupied = -1;
-  for (let i = 0; i < unlockedSlots; i++) {
-    if (resolvedBoard[i]) initialLastOccupied = i;
-  }
+  // Transforms replace a card in place, so the closing slot stays the same.
+  const closingSlot = getClosingSlot(resolvedBoard, unlockedSlots);
 
   // Initialize runtime slot states before transforms (will re-init transformed slots below)
   const slotStates: RuntimeSlotState[] = Array.from({ length: unlockedSlots }, (_, idx) => {
@@ -169,8 +167,8 @@ export function resolveCombat(input: CombatInput): BattleResult {
         targetReqStar = stats.transformCopyStar;
       }
     } else if (stats.transformCopyLastStar !== undefined) {
-      if (initialLastOccupied !== -1 && initialLastOccupied !== i && resolvedBoard[initialLastOccupied]) {
-        sourceCard = resolvedBoard[initialLastOccupied];
+      if (closingSlot !== -1 && closingSlot !== i) {
+        sourceCard = resolvedBoard[closingSlot];
         targetReqStar = stats.transformCopyLastStar;
       }
     }
@@ -206,15 +204,11 @@ export function resolveCombat(input: CombatInput): BattleResult {
     });
   }
 
-  // Determine firstOccupied, lastOccupied, and lastAttackSlot
-  let firstOccupied = -1;
-  let lastOccupied = -1;
+  // A transformed card may become the rightmost attack card.
   let lastAttackSlot = -1;
   for (let i = 0; i < unlockedSlots; i++) {
     const c = resolvedBoard[i];
     if (c) {
-      if (firstOccupied === -1) firstOccupied = i;
-      lastOccupied = i;
       if (getCardDef(c.cardId).category === 'attack') {
         lastAttackSlot = i;
       }
@@ -267,8 +261,8 @@ export function resolveCombat(input: CombatInput): BattleResult {
     const def = getCardDef(card.cardId);
     const stats = getCardStarStats(card.cardId, card.star);
     const st = slotStates[i];
-    const isOpening = i === 0 || i === firstOccupied;
-    const isClosing = i === lastOccupied;
+    const isOpening = i === OPENING_SLOT;
+    const isClosing = i === closingSlot;
 
     if (def.category === 'transform') {
       st.resolved = true;

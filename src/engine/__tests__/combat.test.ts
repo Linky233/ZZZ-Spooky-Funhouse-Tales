@@ -15,6 +15,18 @@ import type { CardId, StarLevel } from '../../types/game';
 
 const mk = (cardId: CardId, star: StarLevel = 1) => createCardInstance(cardId, star);
 
+describe('开幕与谢幕位置', () => {
+  it('1 号位空置时，2 号位抢占先机只造成基础伤害', () => {
+    const result = resolveCombat({ round: 1, board: [null, mk('first_strike')] });
+    expect(result.finalScore).toBe(30);
+  });
+
+  it('忽略尾部空槽和未解锁的槽位，最后一张额外收获仍触发谢幕', () => {
+    const result = resolveCombat({ round: 1, board: [mk('extra_harvest'), null, mk('power_strike')] });
+    expect(result.spawnedCards).toEqual([{ cardId: 'kinetic_charge', star: 1 }]);
+  });
+});
+
 describe('1. 菲欧妮 · 飞弹流 (Missile) — 7 Live Gameplay Battles (0-Error Proof)', () => {
   it('Round 1: 抢占先机 1★ + 飞弹连射 1★ (蓄能 0) === 96', () => {
     const res = resolveCombat({

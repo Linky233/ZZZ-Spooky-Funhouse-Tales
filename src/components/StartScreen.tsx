@@ -432,7 +432,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         >
           <div
             style={{
-              width: 'min(980px, 95vw)',
+              width: 'min(980px, 95cqw)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -463,7 +463,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               gridTemplateColumns: 'repeat(3, minmax(0, 296px))',
               gap: 22,
               justifyContent: 'center',
-              width: 'min(980px, 95vw)',
+              width: 'min(980px, 95cqw)',
             }}
             onClick={(e) => e.stopPropagation()}
           >

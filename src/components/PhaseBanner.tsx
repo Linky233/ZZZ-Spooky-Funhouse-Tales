@@ -89,7 +89,7 @@ export const PhaseBanner: React.FC<PhaseBannerProps> = ({ mode, round, target, d
           style={{
             position: 'relative',
             zIndex: 2,
-            width: 'min(680px, 84vw)',
+            width: 'min(680px, 84cqw)',
             borderTop: '2.5px dashed rgba(15, 18, 26, 0.5)',
           }}
         />

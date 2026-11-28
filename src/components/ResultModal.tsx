@@ -123,7 +123,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
       )}
 
       {/* Score Ratio Bar */}
-      <div style={{ position: 'relative', width: 'min(490px, 86vw)', display: 'flex', alignItems: 'center' }}>
+      <div style={{ position: 'relative', width: 'min(490px, 86cqw)', display: 'flex', alignItems: 'center' }}>
         <div
           style={{
             width: 38,
@@ -186,7 +186,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
 
       {/* Staggered Rewards Breakdown */}
       {!isFinalRound && hearts > 0 && (
-        <div style={{ width: 'min(430px, 86vw)', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+        <div style={{ width: 'min(430px, 86cqw)', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
           <div style={{ textAlign: 'center', fontWeight: 900, fontSize: 15, color: '#d8e1f0' }}>获得奖励</div>
 
           {roundCfg.baseGold > 0 && (
@@ -287,7 +287,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
-            width: 'min(560px, 92vw)',
+            width: 'min(560px, 92cqw)',
             background: '#191d28',
             border: '2.5px solid #0b0d12',
             borderRadius: 14,
@@ -403,7 +403,7 @@ export const FinalResultModal: React.FC<FinalResultModalProps> = ({
       <div
         className="modal-pop-in"
         style={{
-          width: 'min(900px, 95vw)',
+          width: 'min(900px, 95cqw)',
           borderRadius: 24,
           border: '4px solid #0b0d12',
           background: '#ebe7dc',

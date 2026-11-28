@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Sparkles, ThumbsUp, X } from 'lucide-react';
 import {
   CARDS,
@@ -28,6 +28,10 @@ export const CodexModal: React.FC<CodexModalProps> = ({
   onClose,
 }) => {
   const [mode, setMode] = useState<'codex' | 'guide'>('codex');
+  const dialog = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    dialog.current?.focus({ preventScroll: true });
+  }, []);
   const [codexTab, setCodexTab] = useState<CodexTab>(initialCharacter);
   const [guideChar, setGuideChar] = useState<CharacterId>(initialCharacter);
   const [guideFaction, setGuideFaction] = useState<ArchetypeFaction>(
@@ -221,9 +225,14 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     >
       <div
         className="modal-pop-in"
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label="卡牌图鉴与流派攻略"
+        tabIndex={-1}
         style={{
-          width: 'min(1120px, 95vw)',
-          height: 'min(686px, 90vh)',
+          width: 'min(1120px, 95cqw)',
+          height: 'min(686px, 90cqh)',
           background: '#2b303d',
           border: '4px solid #0b0d12',
           borderRadius: 24,
