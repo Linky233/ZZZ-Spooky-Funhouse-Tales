@@ -41,7 +41,8 @@ body,
   width: 100%;
   height: 100%;
   height: 100dvh;
-  overflow: hidden;
+  /* Clipping must not allow focus/scrollIntoView to pan the scaled game canvas. */
+  overflow: clip;
 }
 
 .game-viewport {
@@ -87,7 +88,7 @@ body,
       transparent 5px,
       transparent 12px
     );
-  overflow: hidden;
+  overflow: clip;
 }
 
 .spooky-watermark {

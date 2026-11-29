@@ -461,6 +461,9 @@ export const App: React.FC = () => {
   }, [pushToast]);
 
   const handleStartBattle = useCallback(() => {
+    if (phase !== 'prep') return;
+    const hasDeployedCard = board.slice(0, roundCfg.unlockedSlots).some(Boolean);
+    if (!hasDeployedCard && (!hasShopThisRound || bench.some(Boolean))) return;
     sound.click();
     setPreBattlePowerSnapshot(permanentPower);
     const res = resolveCombat({
@@ -471,7 +474,7 @@ export const App: React.FC = () => {
     });
     setBattleResult(res);
     setPhase('battle_banner');
-  }, [board, charge, permanentPower, round]);
+  }, [bench, board, charge, hasShopThisRound, permanentPower, phase, round, roundCfg.unlockedSlots]);
 
   const handleBattlePlaybackComplete = useCallback(() => {
     if (!battleResult) return;

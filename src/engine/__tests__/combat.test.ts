@@ -15,6 +15,18 @@ import type { CardId, StarLevel } from '../../types/game';
 
 const mk = (cardId: CardId, star: StarLevel = 1) => createCardInstance(cardId, star);
 
+it('无牌时空阵出战按零分失败结算，不产生额外资源', () => {
+  const result = resolveCombat({ round: 2, board: Array(6).fill(null), charge: 30, permanentPower: 15 });
+  expect(result.finalScore).toBe(0);
+  expect(result.passed).toBe(false);
+  expect(result.bonus1Hit).toBe(false);
+  expect(result.bonus2Hit).toBe(false);
+  expect(result.goldFromCards).toBe(0);
+  expect(result.spawnedCards).toEqual([]);
+  expect(result.finalPermanentPower).toBe(15);
+  expect(result.permanentPowerGained).toBe(0);
+});
+
 describe('开幕与谢幕位置', () => {
   it('1 号位空置时，2 号位抢占先机只造成基础伤害', () => {
     const result = resolveCombat({ round: 1, board: [null, mk('first_strike')] });

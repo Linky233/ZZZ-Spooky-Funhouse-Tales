@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Coins, Dumbbell, Flame, Heart, RotateCcw, Sparkles, Trophy } from 'lucide-react';
 import { FACTION_META, getCardDef } from '../data/cards';
 import { CHARACTERS } from '../data/characters';
@@ -58,26 +58,36 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
   onContinue,
 }) => {
   const [showDetails, setShowDetails] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
   const animatedScore = useAnimatedCounter(result.finalScore, 520);
 
   const isFinalRound = roundCfg.round === MAX_ROUNDS;
   const scorePct = Math.min(100, Math.round((animatedScore / Math.max(1, roundCfg.target)) * 100));
   const storedSpawnCount = Math.max(0, result.spawnedCards.length - spawnOverflowCount);
 
-  useEffect(() => {
-    if (disabled) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        onContinue();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [disabled, onContinue]);
+  useLayoutEffect(() => {
+    if (!disabled) dialog.current?.focus({ preventScroll: true });
+  }, [disabled]);
 
   return (
     <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label="回合结算"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (disabled || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (
+          e.target instanceof Element &&
+          e.target.closest('button, a, input, select, textarea, [contenteditable="true"]')
+        ) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          onContinue();
+        }
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -273,6 +283,7 @@ export const RoundResultModal: React.FC<RoundResultModalProps> = ({
       <button
         className="zzz-pill"
         style={{ cursor: 'pointer', fontSize: 12 }}
+        aria-expanded={showDetails}
         onClick={(e) => {
           e.stopPropagation();
           sound.click();

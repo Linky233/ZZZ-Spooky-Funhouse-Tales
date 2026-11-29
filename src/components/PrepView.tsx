@@ -143,6 +143,7 @@ export const PrepView: React.FC<PrepViewProps> = ({
   const benchCount = bench.filter(Boolean).length;
   const closingSlot = getClosingSlot(board, roundCfg.unlockedSlots);
   const boardHasAnyCard = closingSlot !== -1;
+  const canForfeit = hasShop && !boardHasAnyCard && benchCount === 0;
   const pageOffset = benchPage * 6;
   const visibleBenchIndices = [0, 1, 2, 3, 4, 5].map((i) => pageOffset + i);
 
@@ -568,7 +569,9 @@ export const PrepView: React.FC<PrepViewProps> = ({
             BATTLE BATTLE BATTLE
           </span>
           <span style={{ position: 'relative', zIndex: 2, fontWeight: 900, fontSize: 14 }}>
-            出战卡牌（从左到右结算 · 同星叠放合星 · 双击上阵）
+            {canForfeit
+              ? '没有卡牌：空阵出战将扣除 1 颗爱心，按失败结算'
+              : '出战卡牌（从左到右结算 · 同星叠放合星 · 双击上阵）'}
           </span>
           <span className="plate-watermark" aria-hidden="true">
             BATTLE BATTLE BATTLE
@@ -582,13 +585,15 @@ export const PrepView: React.FC<PrepViewProps> = ({
           <button
             className="zzz-btn zzz-btn-primary"
             style={{ height: 52, fontSize: 18 }}
-            disabled={!boardHasAnyCard}
+            disabled={!isActive || (!boardHasAnyCard && !canForfeit)}
             onMouseEnter={() => sound.hover()}
             onClick={onStartBattle}
-            title={!boardHasAnyCard ? '请至少拖入一张出战卡牌' : '开始自动战斗结算'}
+            title={canForfeit
+              ? '空阵出战：扣除 1 颗爱心，按失败结算'
+              : !boardHasAnyCard ? '请至少拖入一张出战卡牌' : '开始自动战斗结算'}
           >
             <Swords size={20} />
-            <span>出战</span>
+            <span>{canForfeit ? '空阵出战' : '出战'}</span>
           </button>
         )}
       </div>
